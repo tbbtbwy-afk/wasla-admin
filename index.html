@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>لوحة إدارة وصلة</title>
+<title>لوحة الإدارة</title>
 <style>
   :root{
     --bg:#f4f6f8; --card:#ffffff; --ink:#12181f; --muted:#68737f; --line:#e3e8ee;
@@ -98,7 +98,7 @@
   <div class="brand">
     <div class="logo">و</div>
     <div>
-      <div style="font-weight:700">لوحة إدارة وصلة</div>
+      <div style="font-weight:700" id="brandLogin">لوحة الإدارة</div>
       <div class="muted">لصاحب التطبيق فقط</div>
     </div>
   </div>
@@ -121,7 +121,7 @@
 <div id="app" class="hidden">
   <header class="top">
     <div class="wrap">
-      <h1>لوحة إدارة وصلة</h1>
+      <h1 id="brandHeader">لوحة الإدارة</h1>
       <span class="who" id="who"></span>
       <button class="btn ghost small" id="signOut">خروج</button>
     </div>
@@ -265,7 +265,7 @@
     </section>
   </div>
 
-  <div class="foot">وصلة — لوحة الإدارة · <span id="projId">wasla-app-eg</span></div>
+  <div class="foot"><span id="brandFoot">لوحة الإدارة</span> · <span id="projId">wasla-app-eg</span></div>
 </div>
 
 <!-- ======================= DRIVER DIALOG ======================= -->
@@ -277,6 +277,8 @@
 "use strict";
 
 /* ------------------------------------------------------------------ config */
+/* الاسم في مكان واحد: غيّر السطر ده بس لما الاسم النهائي يتحدد */
+const BRAND = "وصلة";
 const PROJECT = "wasla-app-eg";
 const API_KEY = "AIzaSyC2QegQvxTq93FNUBmAOH4aPaKKXtS8VgQ";
 const IDENTITY = "https://identitytoolkit.googleapis.com/v1";
@@ -455,12 +457,14 @@ async function fsCreate(coll,obj){
 
 /* ------------------------------------------------------------------ audit */
 async function audit(action,targetType,targetId,details){
-  try{
-    await fsCreate("admin_audit",{
-      at:{__ts:true}, by:S.session.email, byUid:S.session.uid,
-      action, targetType, targetId, details:details||""
-    });
-  }catch(e){ /* لا نوقف الإجراء لو السجل فشل، بس نقول */ console.warn("audit failed",e.message); }
+  const entry = { at:{__ts:true}, by:S.session.email, byUid:S.session.uid,
+                  action, targetType, targetId, details:details||"" };
+  for(let i=0;i<2;i++){
+    try{ await fsCreate("admin_audit",entry); S.auditWarn=""; return {ok:true}; }
+    catch(e){ S.auditWarn = `الإجراء تم، بس مش اتسجل في السجل: ${e.message}`; }
+  }
+  renderBanner();
+  return {ok:false,error:S.auditWarn};
 }
 
 /* ------------------------------------------------------------------ status of a driver */
@@ -480,7 +484,8 @@ function driverStatus(d){
 /* ================================================================== RENDER */
 function renderBanner(){
   const b=$("banner"); b.innerHTML="";
-  if(S.errors.drivers) show(b,"السواقين: "+S.errors.drivers);
+  if(S.auditWarn) show(b,S.auditWarn);
+  else if(S.errors.drivers) show(b,"السواقين: "+S.errors.drivers);
   else if(S.errors.trips) show(b,"الرحلات: "+S.errors.trips);
 }
 
@@ -678,8 +683,8 @@ async function approveDriver(uid){
       approvedPlate:d.plate||"", approvedVehicle:d.vehicle||"",
       docExpiresAt:exp, reviewDueAt:rev, suspended:false, suspendReason:""
     });
-    await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
-    dlgSay("تمت الموافقة.","okmsg");
+    const a = await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
+    dlgSay(a.ok?"تمت الموافقة.":"تمت الموافقة، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -692,8 +697,8 @@ async function rejectDriver(uid){
       approved:false, approvalStatus:"rejected", approvalAt:{__ts:true}, approvalBy:S.session.email,
       rejectReason:why, available:false
     });
-    await audit("reject_driver","driver",uid,why);
-    dlgSay("اترفض.","okmsg");
+    const a = await audit("reject_driver","driver",uid,why);
+    dlgSay(a.ok?"اترفض.":"اترفض، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -706,8 +711,8 @@ async function suspendDriver(uid){
       suspended:true, suspendReason:why, available:false,
       approvalStatus:"suspended", approvalAt:{__ts:true}, approvalBy:S.session.email
     });
-    await audit("suspend_driver","driver",uid,why);
-    dlgSay("اتوقف.","okmsg");
+    const a = await audit("suspend_driver","driver",uid,why);
+    dlgSay(a.ok?"اتوقف.":"اتوقف، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -715,8 +720,8 @@ async function suspendDriver(uid){
 async function unsuspendDriver(uid){
   try{
     await fsPatch(`drivers/${uid}`,{suspended:false,suspendReason:"",approvalStatus:"approved",approved:true});
-    await audit("unsuspend_driver","driver",uid,"");
-    dlgSay("رجع الحساب.","okmsg");
+    const a = await audit("unsuspend_driver","driver",uid,"");
+    dlgSay(a.ok?"رجع الحساب.":"رجع الحساب، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -829,7 +834,16 @@ async function boot(){
   await loadAll();
 }
 
+function applyBrand(){
+  document.title = "لوحة الإدارة · " + BRAND;
+  const a=$("brandLogin"), b=$("brandHeader"), c=$("brandFoot");
+  if(a) a.textContent = "لوحة إدارة " + BRAND;
+  if(b) b.textContent = "لوحة إدارة " + BRAND;
+  if(c) c.textContent = BRAND + " — لوحة الإدارة";
+}
+
 (function init(){
+  applyBrand();
   const s=loadSession();
   if(s && s.refreshToken){ S.session=s; boot().catch(()=>{ clearSession(); location.reload(); }); }
 })();
