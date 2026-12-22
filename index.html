@@ -133,7 +133,7 @@
       <button data-tab="drivers">السواقين</button>
       <button data-tab="trips">الرحلات</button>
       <button data-tab="reports">البلاغات</button>
-      <button data-tab="settings">الأسعار والعمولة</button>
+      <button data-tab="settings">الأسعار</button>
       <button data-tab="audit">السجل</button>
     </nav>
 
@@ -212,17 +212,6 @@
             <label class="field"><span>سعر الكيلو — تروسيكل</span><input id="perKmTricycle" type="number" min="0" step="0.5" required></label>
           </div>
           <div class="row"><button class="btn primary" type="submit">حفظ التسعيرة</button><span class="muted" id="fareSaved"></span></div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>العمولة</h2>
-        <p class="muted">نسبة التطبيق من كل رحلة. التطبيق نفسه لسه بيحسب الأجرة كاملة للراكب، والنسبة دي بتتحسب هنا في اللوحة على الرحلات المكتملة.</p>
-        <form id="commissionForm">
-          <div class="grid2">
-            <label class="field"><span>نسبة التطبيق %</span><input id="commissionPercent" type="number" min="0" max="50" step="0.5" required></label>
-          </div>
-          <div class="row"><button class="btn primary" type="submit">حفظ العمولة</button><span class="muted" id="commissionSaved"></span></div>
         </form>
       </div>
 
@@ -495,8 +484,6 @@ function renderOverview(){
   const openReports = S.complaints.filter(c=>c.status!=="resolved");
   const finished = S.trips.filter(t=>t.state==="finished");
   const gross = finished.reduce((a,t)=>a+(t.agreedFare||t.suggestedFare||0),0);
-  const pct = (S.settings && Number(S.settings.commissionPercent))||0;
-  const commission = Math.round(gross*pct/100);
   $("stats").innerHTML = `
     <div class="stat"><b>${S.drivers.length}</b><span>سواقين مسجلين</span></div>
     <div class="stat"><b>${pending.length}</b><span>مستنيين موافقة</span></div>
@@ -504,7 +491,7 @@ function renderOverview(){
     <div class="stat"><b>${S.trips.length}</b><span>رحلات متسجلة</span></div>
     <div class="stat"><b>${openReports.length}</b><span>بلاغات مفتوحة</span></div>
     <div class="stat"><b>${money(gross)}</b><span>إجمالي الرحلات المكتملة</span></div>
-    <div class="stat"><b>${pct?money(commission):"—"}</b><span>${pct?`عمولتك (${pct}%)`:"حدد نسبة العمولة"}</span></div>`;
+  `;
 
   $("pendingMini").innerHTML = pending.length
     ? pending.slice(0,5).map(d=>`<div class="item spread"><div><b>${esc(d.name||"بدون اسم")}</b>
@@ -610,7 +597,6 @@ function renderSettings(){
   $("perKmSuzuki").value = f.perKmSuzuki!=null?f.perKmSuzuki:6;
   $("perKmTricycle").value = f.perKmTricycle!=null?f.perKmTricycle:7;
   const s=S.settings||{};
-  $("commissionPercent").value = s.commissionPercent!=null?s.commissionPercent:10;
   const req = s.requiredDocs || {tuktuk:["nationalId","vehicle"],suzuki:["nationalId","vehicle"],tricycle:["nationalId","vehicle"]};
   for(const v of ["tuktuk","suzuki","tricycle"]){
     for(const k of ["nationalId","vehicle","licence"]){
@@ -748,19 +734,6 @@ $("fareForm").addEventListener("submit",async(ev)=>{
     S.fare=Object.assign({},S.fare,body);
     $("fareSaved").textContent="اتحفظ ✓";
     setTimeout(()=>{$("fareSaved").textContent="";},2500);
-  }catch(e){ show($("banner"),e.message); }
-});
-
-$("commissionForm").addEventListener("submit",async(ev)=>{
-  ev.preventDefault();
-  const pct=Number($("commissionPercent").value);
-  try{
-    await fsPatch("config/settings",{commissionPercent:pct,updatedAt:{__ts:true},updatedBy:S.session.email});
-    await audit("update_commission","config","settings",`${pct}%`);
-    S.settings=Object.assign({},S.settings,{commissionPercent:pct});
-    $("commissionSaved").textContent="اتحفظ ✓";
-    renderOverview();
-    setTimeout(()=>{$("commissionSaved").textContent="";},2500);
   }catch(e){ show($("banner"),e.message); }
 });
 
