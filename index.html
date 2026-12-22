@@ -308,7 +308,7 @@ function daysUntil(ts){ if(!ts) return null; const d=new Date(ts); if(isNaN(d)) 
   return Math.ceil((d - new Date())/86400000); }
 function show(el,msg,cls){ if(!el) return; el.innerHTML = msg ? `<div class="${cls||'err'}">${esc(msg)}</div>` : ""; }
 function todayPlus(months){ const d=new Date(); d.setMonth(d.getMonth()+months); return d.toISOString().slice(0,10); }
-function dateInputToTs(v){ return v ? new Date(v+"T23:59:59").toISOString() : null; }
+function dateInputToTs(v){ return v ? new Date(v+"T23:59:59") : null; }
 
 /* ------------------------------------------------------------------ firestore codec */
 function enc(v){
