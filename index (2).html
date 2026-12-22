@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة الإدارة</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#12181f; --muted:#68737f; --line:#e3e8ee;
+    --accent:#0b6b5b; --accent-2:#0e8571; --danger:#b3261e; --warn:#a86400; --ok:#1e7a3c;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.06);
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    font-size:15px; line-height:1.6; -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 14px 90px}
+  header.top{
+    position:sticky;top:0;z-index:20;background:var(--accent);color:#fff;
+    padding:calc(10px + env(safe-area-inset-top)) 0 10px; box-shadow:var(--shadow)
+  }
+  header.top .wrap{display:flex;align-items:center;gap:10px;padding-bottom:0}
+  header.top h1{font-size:17px;margin:0;font-weight:700;flex:1}
+  header.top .who{font-size:12px;opacity:.85}
+  .btn{
+    border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:10px;
+    padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; white-space:nowrap
+  }
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+  .btn.danger{background:#fff;color:var(--danger);border-color:#f0c9c6}
+  .btn.small{padding:6px 10px;font-size:13px;border-radius:9px}
+  .btn:disabled{opacity:.5;cursor:default}
+  nav.tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;-webkit-overflow-scrolling:touch}
+  nav.tabs button{
+    border:none;background:#e7ebf0;color:#39424d;border-radius:999px;padding:8px 14px;
+    font:inherit;font-size:14px;white-space:nowrap;cursor:pointer
+  }
+  nav.tabs button.on{background:var(--accent);color:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin:12px 0}
+  .card h2{margin:0 0 8px;font-size:16px}
+  .muted{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .spread{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+  .pill.ok{background:#e6f4ea;color:var(--ok)}
+  .pill.warn{background:#fdf0dc;color:var(--warn)}
+  .pill.bad{background:#fdeceb;color:var(--danger)}
+  .pill.gray{background:#eef1f4;color:#4a5561}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:6px 0}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .stat b{display:block;font-size:22px;line-height:1.2}
+  .stat span{font-size:12px;color:var(--muted)}
+  input,select,textarea{
+    font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:9px 11px;width:100%
+  }
+  label.field{display:block;margin:8px 0}
+  label.field span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:560px){.grid2{grid-template-columns:1fr}}
+  .item{border-top:1px solid var(--line);padding:12px 0}
+  .item:first-child{border-top:none}
+  .empty{color:var(--muted);text-align:center;padding:22px 0}
+  .note{background:#fff8e6;border:1px solid #f2e0b5;color:#6b4d00;border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}
+  .err{background:#fdeceb;border:1px solid #f3c9c5;color:#7d1a15;border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0;white-space:pre-wrap;word-break:break-word}
+  .okmsg{background:#e6f4ea;border:1px solid #bfe3c9;color:#14532d;border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}
+  .docimg{max-width:100%;border-radius:12px;border:1px solid var(--line);display:block;margin:8px 0}
+  .thumbs{display:flex;gap:10px;flex-wrap:wrap}
+  .thumbs figure{margin:0;flex:1 1 200px}
+  .thumbs figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+  dialog{border:none;border-radius:16px;padding:0;max-width:520px;width:calc(100% - 24px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog .inner{padding:16px}
+  dialog h3{margin:0 0 10px;font-size:16px}
+  .login{max-width:380px;margin:14vh auto;padding:0 16px}
+  .login .card{padding:20px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .logo{width:38px;height:38px;border-radius:11px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .foot{position:fixed;bottom:0;left:0;right:0;background:rgba(244,246,248,.95);border-top:1px solid var(--line);padding:6px 14px calc(6px + env(safe-area-inset-bottom));font-size:11px;color:var(--muted);text-align:center;backdrop-filter:blur(6px)}
+  .hidden{display:none !important}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .triproute{font-size:13px;color:#39424d}
+  .triproute b{font-weight:600}
+  code.small{font-size:12px;background:#eef1f4;padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+
+<!-- ======================= LOGIN ======================= -->
+<div id="login" class="login">
+  <div class="brand">
+    <div class="logo">و</div>
+    <div>
+      <div style="font-weight:700" id="brandLogin">لوحة الإدارة</div>
+      <div class="muted">لصاحب التطبيق فقط</div>
+    </div>
+  </div>
+  <div class="card">
+    <form id="loginForm" autocomplete="on">
+      <label class="field"><span>البريد الإلكتروني</span>
+        <input id="email" type="email" inputmode="email" autocomplete="username" required>
+      </label>
+      <label class="field"><span>كلمة السر</span>
+        <input id="password" type="password" autocomplete="current-password" required>
+      </label>
+      <div id="loginErr" class="err hidden"></div>
+      <button class="btn primary" id="loginBtn" style="width:100%;margin-top:6px" type="submit">دخول</button>
+    </form>
+    <p class="muted" style="margin:12px 0 0">الدخول بحساب الأدمن بس. أي حساب تاني هيتقفل هنا.</p>
+  </div>
+</div>
+
+<!-- ======================= APP ======================= -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="wrap">
+      <h1 id="brandHeader">لوحة الإدارة</h1>
+      <span class="who" id="who"></span>
+      <button class="btn ghost small" id="signOut">خروج</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <nav class="tabs" id="tabs">
+      <button data-tab="overview" class="on">نظرة عامة</button>
+      <button data-tab="drivers">السواقين</button>
+      <button data-tab="trips">الرحلات</button>
+      <button data-tab="reports">البلاغات</button>
+      <button data-tab="settings">الأسعار</button>
+      <button data-tab="audit">السجل</button>
+    </nav>
+
+    <div id="banner"></div>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="tabpane">
+      <div class="card">
+        <h2>الحالة</h2>
+        <div class="stats" id="stats"><div class="empty">بيحمّل…</div></div>
+      </div>
+      <div class="card">
+        <h2>مستنيين موافقة</h2>
+        <div id="pendingMini"><div class="empty">بيحمّل…</div></div>
+      </div>
+      <div class="card">
+        <h2>آخر البلاغات</h2>
+        <div id="reportsMini"><div class="empty">بيحمّل…</div></div>
+      </div>
+    </section>
+
+    <!-- DRIVERS -->
+    <section id="tab-drivers" class="tabpane hidden">
+      <div class="card">
+        <div class="spread">
+          <h2 style="margin:0">السواقين</h2>
+          <button class="btn small" id="reloadDrivers">تحديث</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <input id="driverSearch" placeholder="دور بالاسم أو الرقم أو اللوحة" style="flex:1;min-width:180px">
+          <select id="driverFilter" style="width:auto">
+            <option value="all">الكل</option>
+            <option value="pending">مستني موافقة</option>
+            <option value="approved">مقبول</option>
+            <option value="rejected">مرفوض</option>
+            <option value="suspended">موقوف</option>
+          </select>
+        </div>
+        <div id="driversList" style="margin-top:6px"><div class="empty">بيحمّل…</div></div>
+      </div>
+    </section>
+
+    <!-- TRIPS -->
+    <section id="tab-trips" class="tabpane hidden">
+      <div class="card">
+        <div class="spread">
+          <h2 style="margin:0">الرحلات</h2>
+          <button class="btn small" id="reloadTrips">تحديث</button>
+        </div>
+        <div id="tripsList" style="margin-top:6px"><div class="empty">بيحمّل…</div></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="tab-reports" class="tabpane hidden">
+      <div class="card">
+        <div class="spread">
+          <h2 style="margin:0">البلاغات والشكاوى</h2>
+          <button class="btn small" id="reloadReports">تحديث</button>
+        </div>
+        <div id="reportsList" style="margin-top:6px"><div class="empty">بيحمّل…</div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tabpane hidden">
+      <div class="card">
+        <h2>التسعيرة</h2>
+        <p class="muted">الأرقام دي هي اللي التطبيق بيحسب بيها السعر المقترح. لو مش متظبطة، التطبيق بيستخدم القيم الافتراضية ويقول للراكب إنها افتراضية.</p>
+        <form id="fareForm">
+          <div class="grid2">
+            <label class="field"><span>أجرة البداية (جنيه)</span><input id="baseFare" type="number" min="0" step="1" required></label>
+            <label class="field"><span>أقل أجرة (جنيه)</span><input id="minimum" type="number" min="0" step="1" required></label>
+            <label class="field"><span>سعر الكيلو — تكتك</span><input id="perKmTuktuk" type="number" min="0" step="0.5" required></label>
+            <label class="field"><span>سعر الكيلو — سوزوكي</span><input id="perKmSuzuki" type="number" min="0" step="0.5" required></label>
+            <label class="field"><span>سعر الكيلو — تروسيكل</span><input id="perKmTricycle" type="number" min="0" step="0.5" required></label>
+          </div>
+          <div class="row"><button class="btn primary" type="submit">حفظ التسعيرة</button><span class="muted" id="fareSaved"></span></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>الأوراق المطلوبة لكل نوع عربية</h2>
+        <p class="muted">اللي متعَلَّم هنا هو اللي السواق هيتطلب منه يرفعه قبل الموافقة.</p>
+        <form id="docsForm">
+          <div class="grid2">
+            <div>
+              <div style="font-weight:600;margin-bottom:4px">تكتك</div>
+              <label class="row"><input type="checkbox" id="doc-tuktuk-nationalId" style="width:auto"> <span>صورة البطاقة</span></label>
+              <label class="row"><input type="checkbox" id="doc-tuktuk-vehicle" style="width:auto"> <span>صورة العربية واللوحة</span></label>
+              <label class="row"><input type="checkbox" id="doc-tuktuk-licence" style="width:auto"> <span>رخصة القيادة</span></label>
+            </div>
+            <div>
+              <div style="font-weight:600;margin-bottom:4px">سوزوكي</div>
+              <label class="row"><input type="checkbox" id="doc-suzuki-nationalId" style="width:auto"> <span>صورة البطاقة</span></label>
+              <label class="row"><input type="checkbox" id="doc-suzuki-vehicle" style="width:auto"> <span>صورة العربية واللوحة</span></label>
+              <label class="row"><input type="checkbox" id="doc-suzuki-licence" style="width:auto"> <span>رخصة القيادة</span></label>
+            </div>
+            <div>
+              <div style="font-weight:600;margin-bottom:4px">تروسيكل</div>
+              <label class="row"><input type="checkbox" id="doc-tricycle-nationalId" style="width:auto"> <span>صورة البطاقة</span></label>
+              <label class="row"><input type="checkbox" id="doc-tricycle-vehicle" style="width:auto"> <span>صورة العربية واللوحة</span></label>
+              <label class="row"><input type="checkbox" id="doc-tricycle-licence" style="width:auto"> <span>رخصة القيادة</span></label>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="btn primary" type="submit">حفظ الأوراق المطلوبة</button><span class="muted" id="docsSaved"></span></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- AUDIT -->
+    <section id="tab-audit" class="tabpane hidden">
+      <div class="card">
+        <div class="spread"><h2 style="margin:0">سجل الإجراءات</h2><button class="btn small" id="reloadAudit">تحديث</button></div>
+        <p class="muted">كل موافقة أو رفض أو إيقاف بيتسجل هنا: مين عملها وامتى.</p>
+        <div id="auditList" style="margin-top:6px"><div class="empty">بيحمّل…</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot"><span id="brandFoot">لوحة الإدارة</span> · <span id="projId">wasla-app-eg</span></div>
+</div>
+
+<!-- ======================= DRIVER DIALOG ======================= -->
+<dialog id="driverDlg">
+  <div class="inner" id="driverDlgBody"></div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ config */
+/* الاسم في مكان واحد: غيّر السطر ده بس لما الاسم النهائي يتحدد */
+const BRAND = "وصلة";
+const PROJECT = "wasla-app-eg";
+const API_KEY = "AIzaSyC2QegQvxTq93FNUBmAOH4aPaKKXtS8VgQ";
+const IDENTITY = "https://identitytoolkit.googleapis.com/v1";
+const TOKEN_URL = "https://securetoken.googleapis.com/v1/token";
+const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+const VEHICLES = {tuktuk:"تكتك", suzuki:"سوزوكي", tricycle:"تروسيكل"};
+const TRIP_STATES = {
+  new:"طلب جديد", awaiting_offer:"مستني رد السواق", awaiting_rider:"مستني موافقة الراكب",
+  accepted:"تم القبول", en_route:"السواق في الطريق", arrived:"وصل السواق",
+  started:"الرحلة بدأت", finished:"خلصت", cancelled:"اتلغت"
+};
+const REASONS = {behavior:"سلوك غير مناسب", fraud:"احتيال", price:"مشكلة في السعر", other:"حاجة تانية"};
+
+/* ------------------------------------------------------------------ state */
+const S = {
+  session:null,          // {uid,email,idToken,refreshToken,expiresAt}
+  drivers:[], trips:[], complaints:[], audit:[],
+  fare:null, settings:null,
+  tab:"overview",
+  errors:{}
+};
+
+/* ------------------------------------------------------------------ utils */
+const $ = (id)=>document.getElementById(id);
+const esc = (s)=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function money(n){ if(n==null||isNaN(n)) return "—"; return Number(n).toLocaleString("ar-EG") + " ج"; }
+function dt(ts){ if(!ts) return "—"; const d=new Date(ts); if(isNaN(d)) return "—";
+  return d.toLocaleString("ar-EG",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}); }
+function daysUntil(ts){ if(!ts) return null; const d=new Date(ts); if(isNaN(d)) return null;
+  return Math.ceil((d - new Date())/86400000); }
+function show(el,msg,cls){ if(!el) return; el.innerHTML = msg ? `<div class="${cls||'err'}">${esc(msg)}</div>` : ""; }
+function todayPlus(months){ const d=new Date(); d.setMonth(d.getMonth()+months); return d.toISOString().slice(0,10); }
+function dateInputToTs(v){ return v ? new Date(v+"T23:59:59").toISOString() : null; }
+
+/* ------------------------------------------------------------------ firestore codec */
+function enc(v){
+  if(v===null||v===undefined) return {nullValue:null};
+  if(typeof v==="boolean") return {booleanValue:v};
+  if(typeof v==="number") return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};
+  if(v instanceof Date) return {timestampValue:v.toISOString()};
+  if(typeof v==="string") return {stringValue:v};
+  if(Array.isArray(v)) return {arrayValue:{values:v.map(enc)}};
+  if(typeof v==="object"){
+    if(v.__ts) return {timestampValue:new Date().toISOString()};
+    const f={}; for(const k in v) f[k]=enc(v[k]);
+    return {mapValue:{fields:f}};
+  }
+  return {nullValue:null};
+}
+function dec(v){
+  if(!v) return null;
+  if("nullValue" in v) return null;
+  if("booleanValue" in v) return v.booleanValue;
+  if("integerValue" in v) return Number(v.integerValue);
+  if("doubleValue" in v) return v.doubleValue;
+  if("timestampValue" in v) return v.timestampValue;
+  if("stringValue" in v) return v.stringValue;
+  if("arrayValue" in v) return (v.arrayValue.values||[]).map(dec);
+  if("mapValue" in v){ const o={}; const f=v.mapValue.fields||{}; for(const k in f) o[k]=dec(f[k]); return o; }
+  return null;
+}
+function docToObj(doc){
+  const o = {_id:(doc.name||"").split("/").pop(), _path:doc.name};
+  const f = doc.fields||{};
+  for(const k in f) o[k]=dec(f[k]);
+  return o;
+}
+
+/* ------------------------------------------------------------------ auth */
+function saveSession(s){ S.session=s; try{ sessionStorage.setItem("waslaAdmin",JSON.stringify(s)); }catch(e){} }
+function loadSession(){ try{ const raw=sessionStorage.getItem("waslaAdmin"); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
+function clearSession(){ S.session=null; try{ sessionStorage.removeItem("waslaAdmin"); }catch(e){} }
+
+async function signIn(email,password){
+  const res = await fetch(`${IDENTITY}/accounts:signInWithPassword?key=${API_KEY}`,{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({email,password,returnSecureToken:true})
+  });
+  const body = await res.json().catch(()=>({}));
+  if(!res.ok){ throw new Error(authError(body)); }
+  saveSession({
+    uid:body.localId, email:body.email, idToken:body.idToken, refreshToken:body.refreshToken,
+    expiresAt:Date.now()+ (Number(body.expiresIn||3600)-120)*1000
+  });
+  return S.session;
+}
+function authError(body){
+  const c = (body && body.error && body.error.message) || "UNKNOWN";
+  const map = {
+    EMAIL_NOT_FOUND:"الإيميل ده مش موجود",
+    INVALID_PASSWORD:"كلمة السر غلط",
+    INVALID_LOGIN_CREDENTIALS:"الإيميل أو كلمة السر غلط",
+    INVALID_EMAIL:"الإيميل مش صح",
+    TOO_MANY_ATTEMPTS_TRY_LATER:"محاولات كتير، استنى شوية وجرب تاني",
+    USER_DISABLED:"الحساب ده متوقف"
+  };
+  return map[c] || ("مشكلة في الدخول: " + c);
+}
+async function token(){
+  const s=S.session;
+  if(!s) throw new Error("مش مسجل دخول");
+  if(Date.now() < s.expiresAt) return s.idToken;
+  const res = await fetch(`${TOKEN_URL}?key=${API_KEY}`,{
+    method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refreshToken)}`
+  });
+  const b = await res.json().catch(()=>({}));
+  if(!res.ok){ clearSession(); throw new Error("الجلسة انتهت، سجل الدخول تاني"); }
+  s.idToken=b.id_token; s.refreshToken=b.refresh_token||s.refreshToken;
+  s.expiresAt=Date.now()+(Number(b.expires_in||3600)-120)*1000;
+  saveSession(s);
+  return s.idToken;
+}
+async function fsFetch(path,opts){
+  const t = await token();
+  const res = await fetch(`${FS}${path}`, Object.assign({},opts,{
+    headers:Object.assign({"Authorization":`Bearer ${t}`},(opts&&opts.headers)||{})
+  }));
+  const text = await res.text();
+  let body=null; try{ body = text?JSON.parse(text):null; }catch(e){ body=text; }
+  if(!res.ok){
+    const e = new Error(describeFsError(res.status, body));
+    e.status = res.status; e.body = body;
+    throw e;
+  }
+  return body;
+}
+function describeFsError(status,body){
+  const msg = body && body.error && body.error.message ? body.error.message : "";
+  if(status===403) return "السيرفر رفض الطلب (صلاحيات Firestore). " + msg;
+  if(status===404) return "مش موجود. " + msg;
+  if(status===401) return "الجلسة انتهت. " + msg;
+  return `خطأ ${status}. ${msg}`;
+}
+async function fsList(coll,limit=200){
+  const out=[]; let pageToken=null;
+  do{
+    const q = `?pageSize=${Math.min(limit,300)}${pageToken?`&pageToken=${encodeURIComponent(pageToken)}`:""}`;
+    const body = await fsFetch(`/${coll}${q}`);
+    (body.documents||[]).forEach(d=>out.push(docToObj(d)));
+    pageToken = body.nextPageToken || null;
+  } while(pageToken && out.length<limit);
+  return out.slice(0,limit);
+}
+async function fsQuery(coll,{orderBy,desc=true,limit=100,where=null}={}){
+  const structured={ from:[{collectionId:coll}], limit };
+  if(where) structured.where=where;
+  if(orderBy) structured.orderBy=[{field:{fieldPath:orderBy},direction:desc?"DESCENDING":"ASCENDING"}];
+  const body = await fsFetch(":runQuery",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({structuredQuery:structured})
+  });
+  const rows = Array.isArray(body)?body:[];
+  return rows.filter(r=>r.document).map(r=>docToObj(r.document));
+}
+async function fsGet(path){
+  try{ const d = await fsFetch(`/${path}`); return d?docToObj(d):null; }
+  catch(e){ if(e.status===404) return null; throw e; }
+}
+async function fsPatch(path,obj){
+  const mask = Object.keys(obj).map(k=>`updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&");
+  const fields={}; for(const k in obj) fields[k]=enc(obj[k]);
+  return fsFetch(`/${path}?${mask}`,{
+    method:"PATCH",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({fields})
+  });
+}
+async function fsCreate(coll,obj){
+  const fields={}; for(const k in obj) fields[k]=enc(obj[k]);
+  return fsFetch(`/${coll}`,{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({fields})
+  });
+}
+
+/* ------------------------------------------------------------------ audit */
+async function audit(action,targetType,targetId,details){
+  const entry = { at:{__ts:true}, actor:S.session.uid, by:S.session.email, byUid:S.session.uid,
+                  action, targetType, targetId, details:details||"" };
+  for(let i=0;i<2;i++){
+    try{ await fsCreate("admin_audit",entry); S.auditWarn=""; return {ok:true}; }
+    catch(e){ S.auditWarn = `الإجراء تم، بس مش اتسجل في السجل: ${e.message}`; }
+  }
+  renderBanner();
+  return {ok:false,error:S.auditWarn};
+}
+
+/* ------------------------------------------------------------------ status of a driver */
+function driverStatus(d){
+  if(d.suspended===true) return {key:"suspended",label:"موقوف",cls:"bad"};
+  const st = d.approvalStatus || (d.approved===true?"approved":(d.approved===false&&d.approvalAt?"rejected":"pending"));
+  if(st==="approved"){
+    const dLeft = daysUntil(d.docExpiresAt), rLeft = daysUntil(d.reviewDueAt);
+    if(dLeft!==null && dLeft<0) return {key:"approved",label:"مقبول — الأوراق منتهية",cls:"bad"};
+    if(rLeft!==null && rLeft<0) return {key:"approved",label:"مقبول — محتاج مراجعة",cls:"warn"};
+    return {key:"approved",label:"مقبول",cls:"ok"};
+  }
+  if(st==="rejected") return {key:"rejected",label:"مرفوض",cls:"bad"};
+  return {key:"pending",label:"مستني موافقة",cls:"warn"};
+}
+
+/* ================================================================== RENDER */
+function renderBanner(){
+  const b=$("banner"); b.innerHTML="";
+  if(S.auditWarn) show(b,S.auditWarn);
+  else if(S.errors.drivers) show(b,"السواقين: "+S.errors.drivers);
+  else if(S.errors.trips) show(b,"الرحلات: "+S.errors.trips);
+}
+
+function renderOverview(){
+  const pending = S.drivers.filter(d=>driverStatus(d).key==="pending");
+  const approved = S.drivers.filter(d=>driverStatus(d).key==="approved");
+  const openReports = S.complaints.filter(c=>c.status!=="resolved");
+  const finished = S.trips.filter(t=>t.state==="finished");
+  const gross = finished.reduce((a,t)=>a+(t.agreedFare||t.suggestedFare||0),0);
+  $("stats").innerHTML = `
+    <div class="stat"><b>${S.drivers.length}</b><span>سواقين مسجلين</span></div>
+    <div class="stat"><b>${pending.length}</b><span>مستنيين موافقة</span></div>
+    <div class="stat"><b>${approved.length}</b><span>مقبولين</span></div>
+    <div class="stat"><b>${S.trips.length}</b><span>رحلات متسجلة</span></div>
+    <div class="stat"><b>${openReports.length}</b><span>بلاغات مفتوحة</span></div>
+    <div class="stat"><b>${money(gross)}</b><span>إجمالي الرحلات المكتملة</span></div>
+  `;
+
+  $("pendingMini").innerHTML = pending.length
+    ? pending.slice(0,5).map(d=>`<div class="item spread"><div><b>${esc(d.name||"بدون اسم")}</b>
+        <div class="muted">${esc(VEHICLES[d.vehicle]||d.vehicle||"—")} · ${esc(d.area||d.center||"—")}</div></div>
+        <button class="btn small" onclick="openDriver('${esc(d._id)}')">مراجعة</button></div>`).join("")
+    : `<div class="empty">مفيش حد مستني</div>`;
+
+  $("reportsMini").innerHTML = S.complaints.length
+    ? S.complaints.slice(0,4).map(c=>`<div class="item"><b>${esc(REASONS[c.reason]||c.reasonLabel||c.reason||"بلاغ")}</b>
+        <div class="muted">${esc(c.note||"")} · ${dt(c.createdAt)}</div></div>`).join("")
+    : `<div class="empty">مفيش بلاغات</div>`;
+}
+
+function renderDrivers(){
+  const q=($("driverSearch").value||"").trim().toLowerCase();
+  const f=$("driverFilter").value;
+  let list=S.drivers.slice();
+  if(f!=="all") list=list.filter(d=>driverStatus(d).key===f);
+  if(q) list=list.filter(d=>[d.name,d.phone,d.plate,d.area,d.center,d.governorate,d._id]
+      .some(v=>String(v||"").toLowerCase().includes(q)));
+  list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","ar"));
+  const el=$("driversList");
+  if(!S.drivers.length){ el.innerHTML=`<div class="empty">مفيش سواقين متسجلين</div>`; return; }
+  if(!list.length){ el.innerHTML=`<div class="empty">مفيش نتايج</div>`; return; }
+  el.innerHTML=list.map(d=>{
+    const st=driverStatus(d);
+    const docs=[];
+    if(d.docExpiresAt) docs.push(`الأوراق لحد ${dt(d.docExpiresAt).split("،")[0]}`);
+    if(d.reviewDueAt) docs.push(`مراجعة ${dt(d.reviewDueAt).split("،")[0]}`);
+    return `<div class="item">
+      <div class="spread">
+        <div style="min-width:0">
+          <div class="row" style="gap:8px">
+            <b>${esc(d.name||"بدون اسم")}</b>
+            <span class="pill ${st.cls}">${st.label}</span>
+            ${d.available?`<span class="pill gray">متاح دلوقتي</span>`:""}
+          </div>
+          <div class="muted">${esc(VEHICLES[d.vehicle]||d.vehicle||"—")}${d.plate?` · لوحة ${esc(d.plate)}`:""} · ${esc(d.area||d.center||"—")}</div>
+          <div class="muted">${docs.join(" · ")||"مفيش أوراق متسجلة"}</div>
+        </div>
+        <button class="btn small" onclick="openDriver('${esc(d._id)}')">فتح</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderTrips(){
+  const el=$("tripsList");
+  if(!S.trips.length){ el.innerHTML=`<div class="empty">مفيش رحلات</div>`; return; }
+  el.innerHTML=S.trips.map(t=>{
+    const fare=t.agreedFare!=null?t.agreedFare:t.suggestedFare;
+    const st=TRIP_STATES[t.state]||t.state||"—";
+    const cls = t.state==="finished"?"ok":(t.state==="cancelled"?"bad":"gray");
+    return `<div class="item">
+      <div class="spread">
+        <div style="min-width:0">
+          <div class="row" style="gap:8px"><b>${money(fare)}</b><span class="pill ${cls}">${esc(st)}</span></div>
+          <div class="triproute">${esc((t.origin&&t.origin.text)||"—")} ← ${esc((t.destination&&t.destination.text)||"—")}</div>
+          <div class="muted">${esc(t.riderName||"راكب")} · ${esc(t.driverName||"سواق")} · ${t.distanceKm?Number(t.distanceKm).toFixed(1)+" كم":""}</div>
+          <div class="muted">${dt(t.createdAt)}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderReports(){
+  const el=$("reportsList");
+  if(!S.complaints.length){ el.innerHTML=`<div class="empty">مفيش بلاغات</div>`; return; }
+  el.innerHTML=S.complaints.map(c=>{
+    const done=c.status==="resolved";
+    return `<div class="item">
+      <div class="spread">
+        <div style="min-width:0">
+          <div class="row" style="gap:8px">
+            <b>${esc(REASONS[c.reason]||c.reasonLabel||c.reason||"بلاغ")}</b>
+            <span class="pill ${done?"ok":"warn"}">${done?"اتحل":"مفتوح"}</span>
+          </div>
+          <div class="muted">${esc(c.note||"مفيش تفاصيل")}</div>
+          <div class="muted">عن: <code class="small">${esc(c.aboutUid||"—")}</code>${c.tripId?` · رحلة <code class="small">${esc(c.tripId)}</code>`:""}</div>
+          <div class="muted">${dt(c.createdAt)}${done?` · اتحل ${dt(c.resolvedAt)}`:""}</div>
+        </div>
+        ${done?"":`<button class="btn small" onclick="resolveReport('${esc(c._id)}')">تم</button>`}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function renderAudit(){
+  const el=$("auditList");
+  if(!S.audit.length){ el.innerHTML=`<div class="empty">مفيش إجراءات متسجلة</div>`; return; }
+  el.innerHTML=S.audit.map(a=>`<div class="item">
+      <b>${esc(a.action||"")}</b> <span class="muted">${esc(a.targetType||"")} ${esc(a.targetId||"")}</span>
+      <div class="muted">${esc(a.by||"")} · ${dt(a.at)}${a.details?` · ${esc(a.details)}`:""}</div>
+    </div>`).join("");
+}
+
+function renderSettings(){
+  const f=S.fare||{};
+  $("baseFare").value = f.baseFare!=null?f.baseFare:25;
+  $("minimum").value = f.minimum!=null?f.minimum:25;
+  $("perKmTuktuk").value = f.perKmTuktuk!=null?f.perKmTuktuk:4;
+  $("perKmSuzuki").value = f.perKmSuzuki!=null?f.perKmSuzuki:6;
+  $("perKmTricycle").value = f.perKmTricycle!=null?f.perKmTricycle:7;
+  const s=S.settings||{};
+  const req = s.requiredDocs || {tuktuk:["nationalId","vehicle"],suzuki:["nationalId","vehicle"],tricycle:["nationalId","vehicle"]};
+  for(const v of ["tuktuk","suzuki","tricycle"]){
+    for(const k of ["nationalId","vehicle","licence"]){
+      const el=$(`doc-${v}-${k}`); if(el) el.checked=(req[v]||[]).includes(k);
+    }
+  }
+}
+
+/* ================================================================== ACTIONS */
+async function openDriver(uid){
+  const d=S.drivers.find(x=>x._id===uid); if(!d) return;
+  const st=driverStatus(d);
+  const dlg=$("driverDlg");
+  $("driverDlgBody").innerHTML=`
+    <h3>${esc(d.name||"بدون اسم")} <span class="pill ${st.cls}">${st.label}</span></h3>
+    <dl class="kv">
+      <dt>النوع</dt><dd>${esc(VEHICLES[d.vehicle]||d.vehicle||"—")}</dd>
+      <dt>اللوحة</dt><dd>${esc(d.plate||"—")}</dd>
+      <dt>التليفون</dt><dd>${esc(d.phone||"—")}</dd>
+      <dt>المكان</dt><dd>${esc([d.area,d.center,d.governorate].filter(Boolean).join(" — ")||"—")}</dd>
+      <dt>الحساب</dt><dd><code class="small">${esc(d._id)}</code></dd>
+      <dt>التقييم</dt><dd>${d.rating!=null?Number(d.rating).toFixed(1)+" ("+(d.ratingCount||0)+")":"—"}</dd>
+    </dl>
+    <div id="docsBox" class="note">بقرأ الأوراق…</div>
+    <div id="dlgMsg"></div>
+    <label class="field"><span>الأوراق سارية لحد</span><input type="date" id="docExpiry" value="${(d.docExpiresAt?String(d.docExpiresAt).slice(0,10):todayPlus(12))}"></label>
+    <label class="field"><span>مراجعة يدوية بعد</span><input type="date" id="reviewDue" value="${(d.reviewDueAt?String(d.reviewDueAt).slice(0,10):todayPlus(3))}"></label>
+    <label class="field"><span>سبب الرفض / الإيقاف (لو محتاج)</span><input id="reasonText" placeholder="مثال: صورة البطاقة مش واضحة"></label>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" onclick="approveDriver('${esc(uid)}')">موافقة</button>
+      <button class="btn danger" onclick="rejectDriver('${esc(uid)}')">رفض</button>
+      ${d.suspended?`<button class="btn" onclick="unsuspendDriver('${esc(uid)}')">رجّع الحساب</button>`
+                  :`<button class="btn danger" onclick="suspendDriver('${esc(uid)}')">إيقاف</button>`}
+      <button class="btn" onclick="document.getElementById('driverDlg').close()">قفل</button>
+    </div>`;
+  dlg.showModal();
+  loadDriverDocs(uid);
+}
+
+async function loadDriverDocs(uid){
+  const box=$("docsBox");
+  try{
+    const doc=await fsGet(`drivers/${uid}/private/docs`);
+    if(!doc){ box.className="note"; box.textContent="السواق لسه مارفعش أوراق."; return; }
+    const parts=[];
+    if(doc.nationalIdPhoto) parts.push(`<figure><img class="docimg" src="${esc(doc.nationalIdPhoto)}" alt="البطاقة"><figcaption>صورة البطاقة</figcaption></figure>`);
+    if(doc.vehiclePhoto) parts.push(`<figure><img class="docimg" src="${esc(doc.vehiclePhoto)}" alt="العربية"><figcaption>العربية واللوحة</figcaption></figure>`);
+    if(doc.licencePhoto) parts.push(`<figure><img class="docimg" src="${esc(doc.licencePhoto)}" alt="الرخصة"><figcaption>الرخصة</figcaption></figure>`);
+    if(!parts.length){ box.className="note"; box.textContent="مفيش صور في الأوراق."; return; }
+    box.className="";
+    box.innerHTML=`<div class="thumbs">${parts.join("")}</div>
+      <div class="muted">اترفعت ${dt(doc.submittedAt)}</div>`;
+  }catch(e){
+    box.className="err";
+    box.textContent = e.status===403
+      ? "مش قادر أفتح أوراق السواق: صلاحيات Firestore لسه مش بتسمح للأدمن يقرأ المجلد الخاص."
+      : ("مشكلة في قراءة الأوراق: "+e.message);
+  }
+}
+
+function dlgSay(msg,cls){ show($("dlgMsg"),msg,cls||"err"); }
+
+async function approveDriver(uid){
+  const d=S.drivers.find(x=>x._id===uid); if(!d) return;
+  const exp=dateInputToTs($("docExpiry").value);
+  const rev=dateInputToTs($("reviewDue").value);
+  try{
+    await fsPatch(`drivers/${uid}`,{
+      approved:true, approvalStatus:"approved", approvalAt:{__ts:true}, approvalBy:S.session.email,
+      approvedPlate:d.plate||"", approvedVehicle:d.vehicle||"",
+      docExpiresAt:exp, reviewDueAt:rev, suspended:false, suspendReason:""
+    });
+    const a = await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
+    dlgSay(a.ok?"تمت الموافقة.":"تمت الموافقة، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
+  }catch(e){ dlgSay(e.message); }
+}
+
+async function rejectDriver(uid){
+  const why=$("reasonText").value.trim();
+  if(!why){ dlgSay("اكتب سبب الرفض الأول."); return; }
+  try{
+    await fsPatch(`drivers/${uid}`,{
+      approved:false, approvalStatus:"rejected", approvalAt:{__ts:true}, approvalBy:S.session.email,
+      rejectReason:why, available:false
+    });
+    const a = await audit("reject_driver","driver",uid,why);
+    dlgSay(a.ok?"اترفض.":"اترفض، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
+  }catch(e){ dlgSay(e.message); }
+}
+
+async function suspendDriver(uid){
+  const why=$("reasonText").value.trim();
+  if(!why){ dlgSay("اكتب سبب الإيقاف."); return; }
+  try{
+    await fsPatch(`drivers/${uid}`,{
+      suspended:true, suspendReason:why, available:false,
+      approvalStatus:"suspended", approvalAt:{__ts:true}, approvalBy:S.session.email
+    });
+    const a = await audit("suspend_driver","driver",uid,why);
+    dlgSay(a.ok?"اتوقف.":"اتوقف، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
+  }catch(e){ dlgSay(e.message); }
+}
+
+async function unsuspendDriver(uid){
+  try{
+    await fsPatch(`drivers/${uid}`,{suspended:false,suspendReason:"",approvalStatus:"approved",approved:true});
+    const a = await audit("unsuspend_driver","driver",uid,"");
+    dlgSay(a.ok?"رجع الحساب.":"رجع الحساب، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
+  }catch(e){ dlgSay(e.message); }
+}
+
+async function resolveReport(id){
+  try{
+    await fsPatch(`complaints/${id}`,{status:"resolved",resolvedAt:{__ts:true},resolvedBy:S.session.email});
+    await audit("resolve_report","complaint",id,"");
+    await loadAll();
+  }catch(e){ show($("banner"),e.message); }
+}
+
+/* ------------------------------------------------------------------ forms */
+$("fareForm").addEventListener("submit",async(ev)=>{
+  ev.preventDefault();
+  const body={
+    baseFare:Number($("baseFare").value), minimum:Number($("minimum").value),
+    perKmTuktuk:Number($("perKmTuktuk").value), perKmSuzuki:Number($("perKmSuzuki").value),
+    perKmTricycle:Number($("perKmTricycle").value), updatedAt:{__ts:true}, updatedBy:S.session.email
+  };
+  try{
+    await fsPatch("config/fare",body);
+    await audit("update_fares","config","fare",`بداية ${body.baseFare} · كيلو ${body.perKmTuktuk}/${body.perKmSuzuki}/${body.perKmTricycle} · أقل ${body.minimum}`);
+    S.fare=Object.assign({},S.fare,body);
+    $("fareSaved").textContent="اتحفظ ✓";
+    setTimeout(()=>{$("fareSaved").textContent="";},2500);
+  }catch(e){ show($("banner"),e.message); }
+});
+
+$("docsForm").addEventListener("submit",async(ev)=>{
+  ev.preventDefault();
+  const requiredDocs={};
+  for(const v of ["tuktuk","suzuki","tricycle"]){
+    requiredDocs[v]=["nationalId","vehicle","licence"].filter(k=>$(`doc-${v}-${k}`).checked);
+  }
+  try{
+    await fsPatch("config/settings",{requiredDocs,updatedAt:{__ts:true},updatedBy:S.session.email});
+    await audit("update_required_docs","config","settings",JSON.stringify(requiredDocs));
+    S.settings=Object.assign({},S.settings,{requiredDocs});
+    $("docsSaved").textContent="اتحفظ ✓";
+    setTimeout(()=>{$("docsSaved").textContent="";},2500);
+  }catch(e){ show($("banner"),e.message); }
+});
+
+/* ------------------------------------------------------------------ data load */
+async function loadAll(){
+  S.errors={};
+  const jobs=[
+    fsList("drivers",300).then(v=>S.drivers=v).catch(e=>{S.errors.drivers=e.message;}),
+    fsQuery("trips",{orderBy:"createdAt",desc:true,limit:100}).then(v=>S.trips=v)
+      .catch(async()=>{ try{ S.trips=await fsList("trips",100);}catch(e){S.errors.trips=e.message;} }),
+    fsQuery("complaints",{orderBy:"createdAt",desc:true,limit:100}).then(v=>S.complaints=v)
+      .catch(async()=>{ try{ S.complaints=await fsList("complaints",100);}catch(e){S.errors.complaints=e.message;} }),
+    fsGet("config/fare").then(v=>S.fare=v).catch(()=>{}),
+    fsGet("config/settings").then(v=>S.settings=v).catch(()=>{}),
+    fsQuery("admin_audit",{orderBy:"at",desc:true,limit:60}).then(v=>S.audit=v)
+      .catch(async()=>{ try{ S.audit=await fsList("admin_audit",60);}catch(e){} })
+  ];
+  await Promise.all(jobs);
+  renderBanner(); renderOverview(); renderDrivers(); renderTrips(); renderReports(); renderAudit(); renderSettings();
+}
+
+/* ------------------------------------------------------------------ tabs / boot */
+$("tabs").addEventListener("click",(ev)=>{
+  const b=ev.target.closest("button[data-tab]"); if(!b) return;
+  S.tab=b.dataset.tab;
+  [...document.querySelectorAll("#tabs button")].forEach(x=>x.classList.toggle("on",x===b));
+  [...document.querySelectorAll(".tabpane")].forEach(p=>p.classList.toggle("hidden",p.id!=="tab-"+S.tab));
+});
+
+$("loginForm").addEventListener("submit",async(ev)=>{
+  ev.preventDefault();
+  const btn=$("loginBtn"); btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
+  show($("loginErr"),"");
+  try{
+    await signIn($("email").value.trim(),$("password").value);
+    await boot();
+  }catch(e){
+    show($("loginErr"),e.message);
+  }finally{
+    btn.disabled=false; btn.textContent="دخول";
+  }
+});
+
+$("signOut").addEventListener("click",()=>{ clearSession(); location.reload(); });
+$("reloadDrivers").addEventListener("click",loadAll);
+$("reloadTrips").addEventListener("click",loadAll);
+$("reloadReports").addEventListener("click",loadAll);
+$("reloadAudit").addEventListener("click",loadAll);
+$("driverSearch").addEventListener("input",renderDrivers);
+$("driverFilter").addEventListener("change",renderDrivers);
+
+async function boot(){
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("who").textContent=S.session.email||"";
+  await loadAll();
+}
+
+function applyBrand(){
+  document.title = "لوحة الإدارة · " + BRAND;
+  const a=$("brandLogin"), b=$("brandHeader"), c=$("brandFoot");
+  if(a) a.textContent = "لوحة إدارة " + BRAND;
+  if(b) b.textContent = "لوحة إدارة " + BRAND;
+  if(c) c.textContent = BRAND + " — لوحة الإدارة";
+}
+
+(function init(){
+  applyBrand();
+  const s=loadSession();
+  if(s && s.refreshToken){ S.session=s; boot().catch(()=>{ clearSession(); location.reload(); }); }
+})();
+</script>
+</body>
+</html>
