@@ -275,6 +275,13 @@ const TOKEN_URL = "https://securetoken.googleapis.com/v1/token";
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
 const VEHICLES = {tuktuk:"تكتك", suzuki:"سوزوكي", tricycle:"تروسيكل"};
+// التطبيق بيكتب vehicleType بالكود الثابت (tuktuk/tricycle/suzuki)، والملفات القديمة
+// فيها vehicle بالاسم العربي زي «تكتك» أو «تكتك أخضر». بنعرض الكود لو موجود،
+// وإلا بنعرض الاسم القديم زي ما هو من غير أي تحويل.
+function vehicleLabel(v){
+  if(v==null || v==="") return "—";
+  return VEHICLES[v] || String(v);
+}
 const TRIP_STATES = {
   new:"طلب جديد", awaiting_offer:"مستني رد السواق", awaiting_rider:"مستني موافقة الراكب",
   accepted:"تم القبول", en_route:"السواق في الطريق", arrived:"وصل السواق",
@@ -502,7 +509,7 @@ function renderOverview(){
   $("pendingMini").innerHTML = pending.length
     ? pending.slice().sort((a,b)=>(driverStatus(b).submitted?1:0)-(driverStatus(a).submitted?1:0)).slice(0,5).map(d=>`<div class="item spread"><div><b>${esc(d.name||"بدون اسم")}</b>
         <div class="muted">${driverStatus(d).submitted?"اتقدم للمراجعة "+dt(d.docsSubmittedAt):"لسه مارفعش أوراق"}</div>
-        <div class="muted">${esc(VEHICLES[d.vehicle]||d.vehicle||"—")} · ${esc(d.area||d.center||"—")}</div></div>
+        <div class="muted">${esc(vehicleLabel(d.vehicleType||d.vehicle))} · ${esc(d.area||d.center||"—")}</div></div>
         <button class="btn small" onclick="openDriver('${esc(d._id)}')">مراجعة</button></div>`).join("")
     : `<div class="empty">مفيش حد مستني</div>`;
 
@@ -542,7 +549,7 @@ function renderDrivers(){
             <span class="pill ${st.cls}">${st.label}</span>
             ${d.available?`<span class="pill gray">متاح دلوقتي</span>`:""}
           </div>
-          <div class="muted">${esc(VEHICLES[d.vehicle]||d.vehicle||"—")}${d.plate?` · لوحة ${esc(d.plate)}`:""} · ${esc(d.area||d.center||"—")}</div>
+          <div class="muted">${esc(vehicleLabel(d.vehicleType||d.vehicle))}${d.plate?` · لوحة ${esc(d.plate)}`:""} · ${esc(d.area||d.center||"—")}</div>
           <div class="muted">${docs.join(" · ")||"مفيش أوراق متسجلة"}</div>
         </div>
         <button class="btn small" onclick="openDriver('${esc(d._id)}')">فتح</button>
@@ -626,7 +633,7 @@ async function openDriver(uid){
   $("driverDlgBody").innerHTML=`
     <h3>${esc(d.name||"بدون اسم")} <span class="pill ${st.cls}">${st.label}</span></h3>
     <dl class="kv">
-      <dt>النوع</dt><dd>${esc(VEHICLES[d.vehicle]||d.vehicle||"—")}</dd>
+      <dt>النوع</dt><dd>${esc(vehicleLabel(d.vehicleType||d.vehicle))}</dd>
       <dt>اللوحة</dt><dd>${esc(d.plate||"—")}</dd>
       <dt>التليفون</dt><dd>${esc(d.phone||"—")}</dd>
       <dt>المكان</dt><dd>${esc([d.area,d.center,d.governorate].filter(Boolean).join(" — ")||"—")}</dd>
@@ -683,7 +690,7 @@ async function approveDriver(uid){
   try{
     await fsPatch(`drivers/${uid}`,{
       approved:true, approvalStatus:"approved", approvalAt:{__ts:true}, approvalBy:S.session.email,
-      approvedPlate:d.plate||"", approvedVehicle:d.vehicle||"",
+      approvedPlate:d.plate||"", approvedVehicle:d.vehicleType||d.vehicle||"",
       docExpiresAt:exp, reviewDueAt:rev, suspended:false, suspendReason:""
     });
     const a = await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
