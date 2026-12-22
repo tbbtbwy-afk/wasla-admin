@@ -160,8 +160,12 @@
       <div class="card">
         <div class="spread">
           <h2 style="margin:0">السواقين</h2>
-          <button class="btn small" id="reloadDrivers">تحديث</button>
+          <div class="row" style="gap:8px">
+            <button class="btn small" id="backfillDrivers">تعبئة ظهور السواقين للضيوف</button>
+            <button class="btn small" id="reloadDrivers">تحديث</button>
+          </div>
         </div>
+        <div id="backfillMsg"></div>
         <div class="row" style="margin-top:10px">
           <input id="driverSearch" placeholder="دور بالاسم أو الرقم أو اللوحة" style="flex:1;min-width:180px">
           <select id="driverFilter" style="width:auto">
@@ -475,6 +479,44 @@ function driverStatus(d){
   }
   if(st==="rejected") return {key:"rejected",label:"مرفوض",cls:"bad"};
   return {key:"pending",label:"مستني موافقة",cls:"warn"};
+}
+
+/* ------------------------------------------------- تعبئة ظهور السواقين للضيوف */
+/* الشرط هنا لازم يطابق approvedFor في قواعد Firestore بالحرف:
+   approvalStatus موقوفة على approved ومش موقوف، ولو فيه تواريخ لازم تكون لسه في المستقبل.
+   السواقين القدام اللي ملهمش approvalStatus بيتعرفوا بـ approved:true. */
+function approvedNow(d){
+  if(d.suspended===true) return false;
+  const now=Date.now();
+  const future = v => { if(v==null||v==="") return true; const t=Date.parse(v); return isNaN(t)?false:t>now; };
+  if(d.approvalStatus) return d.approvalStatus==="approved" && future(d.docExpiresAt) && future(d.reviewDueAt);
+  return d.approved===true;
+}
+async function publicCardExists(uid){
+  try{ await fsFetch(`/publicDrivers/${uid}`); return true; }
+  catch(e){ if(e.status===404) return false; throw e; }
+}
+async function backfillDrivers(){
+  const btn=$("backfillDrivers"), box=$("backfillMsg");
+  const approved=S.drivers.filter(approvedNow);
+  const others=S.drivers.length-approved.length;
+  if(!approved.length){
+    show(box,`مفيش سواق مقبول دلوقتي. ${others} سواق مش مقبول، سايبهم زي ما هما.`,"err");
+    return;
+  }
+  if(!confirm(`هيتعمل كارت ظهور للضيوف لكل سواق مقبول لسه معندوش كارت. المقبولين: ${approved.length}. نكمل؟`)) return;
+  btn.disabled=true; show(box,"بيكتب…","okmsg");
+  let created=0, skipped=0, failed=0;
+  for(const d of approved){
+    try{
+      if(await publicCardExists(d._id)){ skipped++; continue; }
+      await syncProjection(d,true);
+      created++;
+    }catch(e){ failed++; }
+  }
+  btn.disabled=false;
+  show(box,`اتعمل ${created} كارت · ${skipped} كان عندهم كارت أصلاً · ${others} سواق مش مقبول سايبهم`+(failed?` · ${failed} فشلوا`:``),
+       failed?"err":"okmsg");
 }
 
 /* ================================================================== RENDER */
@@ -836,6 +878,7 @@ $("loginForm").addEventListener("submit",async(ev)=>{
 
 $("signOut").addEventListener("click",()=>{ clearSession(); location.reload(); });
 $("reloadDrivers").addEventListener("click",loadAll);
+$("backfillDrivers").addEventListener("click",backfillDrivers);
 $("reloadTrips").addEventListener("click",loadAll);
 $("reloadReports").addEventListener("click",loadAll);
 $("reloadAudit").addEventListener("click",loadAll);
