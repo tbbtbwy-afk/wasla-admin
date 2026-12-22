@@ -457,7 +457,7 @@ async function fsCreate(coll,obj){
 
 /* ------------------------------------------------------------------ audit */
 async function audit(action,targetType,targetId,details){
-  const entry = { at:{__ts:true}, by:S.session.email, byUid:S.session.uid,
+  const entry = { at:{__ts:true}, actor:S.session.uid, by:S.session.email, byUid:S.session.uid,
                   action, targetType, targetId, details:details||"" };
   for(let i=0;i<2;i++){
     try{ await fsCreate("admin_audit",entry); S.auditWarn=""; return {ok:true}; }
