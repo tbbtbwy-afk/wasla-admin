@@ -526,7 +526,7 @@ function renderDrivers(){
   el.innerHTML=list.map(d=>{
     const st=driverStatus(d);
     const docs=[];
-    if(d.docExpiresAt) docs.push(`الأوراق لحد ${dt(d.docExpiresAt).split("،")[0]}`);
+    if(d.docExpiresAt) docs.push(`الموافقة لحد ${dt(d.docExpiresAt).split("،")[0]}`);
     if(d.reviewDueAt) docs.push(`مراجعة ${dt(d.reviewDueAt).split("،")[0]}`);
     return `<div class="item">
       <div class="spread">
@@ -537,7 +537,7 @@ function renderDrivers(){
             ${d.available?`<span class="pill gray">متاح دلوقتي</span>`:""}
           </div>
           <div class="muted">${esc(vehicleLabel(d.vehicleType||d.vehicle))}${d.plate?` · لوحة ${esc(d.plate)}`:""} · ${esc(d.area||d.center||"—")}</div>
-          <div class="muted">${docs.join(" · ")||"مفيش أوراق متسجلة"}</div>
+          ${docs.length?`<div class="muted">${docs.join(" · ")}</div>`:""}
         </div>
         <button class="btn small" onclick="openDriver('${esc(d._id)}')">فتح</button>
       </div>
