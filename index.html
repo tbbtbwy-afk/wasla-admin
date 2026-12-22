@@ -639,7 +639,16 @@ async function syncProjection(d, verified){
     phone: d.callMe===true ? (d.phone||"") : "",
     updatedAt: {__ts:true}
   };
-  await fsPatch(`publicDrivers/${d._id}`, pub);
+  try{
+    await fsPatch(`publicDrivers/${d._id}`, pub);
+  }catch(e){
+    /* Firestore REST refuses a masked PATCH on a document that does not exist yet (404).
+       Fall back to a full write, which creates it with the driver uid as the document id. */
+    if(e.status!==404) throw e;
+    const fields={}; for(const k in pub) fields[k]=enc(pub[k]);
+    await fsFetch(`/publicDrivers/${d._id}`,{method:"PATCH",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({fields})});
+  }
 }
 
 async function openDriver(uid){
