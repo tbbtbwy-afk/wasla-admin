@@ -504,7 +504,6 @@ async function backfillDrivers(){
     show(box,`مفيش سواق مقبول دلوقتي. ${others} سواق مش مقبول، سايبهم زي ما هما.`,"err");
     return;
   }
-  if(!confirm(`هيتعمل كارت ظهور للضيوف لكل سواق مقبول لسه معندوش كارت. المقبولين: ${approved.length}. نكمل؟`)) return;
   btn.disabled=true; show(box,"بيكتب…","okmsg");
   let created=0, skipped=0, failed=0;
   for(const d of approved){
