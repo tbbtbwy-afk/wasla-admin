@@ -519,7 +519,11 @@ function renderDrivers(){
   if(f!=="all") list=list.filter(d=>driverStatus(d).key===f);
   if(q) list=list.filter(d=>[d.name,d.phone,d.plate,d.area,d.center,d.governorate,d._id]
       .some(v=>String(v||"").toLowerCase().includes(q)));
-  list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","ar"));
+  // الأحدث الأول: createdAt لو موجود، وإلا updatedAt — من غير ما ندّعي إننا عارفين
+  // تاريخ تسجيل السواقين القدام (ملفاتهم ملهاش createdAt أصلاً).
+  const dts = v => { const t = Date.parse(v||""); return isNaN(t)?0:t; };
+  const when = d => dts(d.createdAt) || dts(d.updatedAt);
+  list.sort((a,b)=>(when(b)-when(a)) || (a.name||"").localeCompare(b.name||"","ar"));
   const el=$("driversList");
   if(!S.drivers.length){ el.innerHTML=`<div class="empty">مفيش سواقين متسجلين</div>`; return; }
   if(!list.length){ el.innerHTML=`<div class="empty">مفيش نتايج</div>`; return; }
@@ -538,6 +542,7 @@ function renderDrivers(){
           </div>
           <div class="muted">${esc(vehicleLabel(d.vehicleType||d.vehicle))}${d.plate?` · لوحة ${esc(d.plate)}`:""} · ${esc(d.area||d.center||"—")}</div>
           ${docs.length?`<div class="muted">${docs.join(" · ")}</div>`:""}
+          ${d.createdAt?`<div class="muted">اتسجل ${dt(d.createdAt)}</div>`:""}
         </div>
         <button class="btn small" onclick="openDriver('${esc(d._id)}')">فتح</button>
       </div>
