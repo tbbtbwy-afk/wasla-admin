@@ -618,6 +618,30 @@ function renderSettings(){
 }
 
 /* ================================================================== ACTIONS */
+
+/// الضيوف (من غير حساب) بيقروا publicDrivers بس، ومش بيشوفوا ملف السواق نفسه.
+/// لما الأدمن يوافق أو يوقف، بنكتب الإسقاط ده كمان عشان الحالة تبان فورًا من غير
+/// ما نستنى السواق يفتح التطبيق. قواعد Firestore بتشترط إن verified تطابق حالة
+/// الموافقة، والرقم ميتكتبش لو السواق مقفول عنه النشر.
+async function syncProjection(d, verified){
+  const pub = {
+    uid: d._id,
+    name: d.name||"",
+    vehicleType: d.vehicleType||"",
+    vehicle: d.vehicle||"",
+    plate: d.plate||"",
+    area: d.area||"", center: d.center||"", governorate: d.governorate||"",
+    lat: d.lat!=null?d.lat:null, lng: d.lng!=null?d.lng:null,
+    rating: d.rating!=null?d.rating:null, ratingCount: d.ratingCount||0,
+    photoUrl: d.photoUrl||"",
+    available: d.available===true,
+    verified: !!verified,
+    phone: d.callMe===true ? (d.phone||"") : "",
+    updatedAt: {__ts:true}
+  };
+  await fsPatch(`publicDrivers/${d._id}`, pub);
+}
+
 async function openDriver(uid){
   const d=S.drivers.find(x=>x._id===uid); if(!d) return;
   const st=driverStatus(d);
@@ -659,7 +683,12 @@ async function approveDriver(uid){
       docExpiresAt:exp, reviewDueAt:rev, suspended:false, suspendReason:""
     });
     const a = await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
-    dlgSay(a.ok?"تمت الموافقة.":"تمت الموافقة، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    let pOk = true;
+    try{ await syncProjection(d, true); }catch(e){ pOk = false; }
+    dlgSay(a.ok && pOk ? "تمت الموافقة."
+        : (!a.ok ? "تمت الموافقة، بس السجل مش اتكتب — قوله لصاحب التطبيق."
+                 : "تمت الموافقة، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
+      a.ok && pOk ? "okmsg" : "err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -673,7 +702,12 @@ async function rejectDriver(uid){
       rejectReason:why, available:false
     });
     const a = await audit("reject_driver","driver",uid,why);
-    dlgSay(a.ok?"اترفض.":"اترفض، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    let pOk = true;
+    try{ await syncProjection(d, false); }catch(e){ pOk = false; }
+    dlgSay(a.ok && pOk ? "اترفض."
+        : (!a.ok ? "اترفض، بس السجل مش اتكتب — قوله لصاحب التطبيق."
+                 : "اترفض، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
+      a.ok && pOk ? "okmsg" : "err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -687,7 +721,12 @@ async function suspendDriver(uid){
       approvalStatus:"suspended", approvalAt:{__ts:true}, approvalBy:S.session.email
     });
     const a = await audit("suspend_driver","driver",uid,why);
-    dlgSay(a.ok?"اتوقف.":"اتوقف، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    let pOk = true;
+    try{ await syncProjection(d, false); }catch(e){ pOk = false; }
+    dlgSay(a.ok && pOk ? "اتوقف."
+        : (!a.ok ? "اتوقف، بس السجل مش اتكتب — قوله لصاحب التطبيق."
+                 : "اتوقف، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
+      a.ok && pOk ? "okmsg" : "err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
@@ -696,7 +735,12 @@ async function unsuspendDriver(uid){
   try{
     await fsPatch(`drivers/${uid}`,{suspended:false,suspendReason:"",approvalStatus:"approved",approved:true});
     const a = await audit("unsuspend_driver","driver",uid,"");
-    dlgSay(a.ok?"رجع الحساب.":"رجع الحساب، بس السجل مش اتكتب — قوله لصاحب التطبيق.", a.ok?"okmsg":"err");
+    let pOk = true;
+    try{ await syncProjection(S.drivers.find(x=>x._id===uid)||{_id:uid}, true); }catch(e){ pOk = false; }
+    dlgSay(a.ok && pOk ? "رجع الحساب."
+        : (!a.ok ? "رجع الحساب، بس السجل مش اتكتب — قوله لصاحب التطبيق."
+                 : "رجع الحساب، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
+      a.ok && pOk ? "okmsg" : "err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
 }
