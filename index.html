@@ -467,7 +467,10 @@ function driverStatus(d){
     return {key:"approved",label:"مقبول",cls:"ok"};
   }
   if(st==="rejected") return {key:"rejected",label:"مرفوض",cls:"bad"};
-  return {key:"pending",label:"مستني موافقة",cls:"warn"};
+  // الأوراق بتتحسب متقدمة للمراجعة بس لما السواق يدوس «ابعت للإدارة» ويكتب docsSubmittedAt.
+  // وجود صور من غير التاريخ ده معناه إنه لسه مابعتش، مش إنه جاهز للمراجعة.
+  if(d.docsSubmittedAt) return {key:"pending",label:"مستني موافقة",cls:"warn",submitted:true};
+  return {key:"pending",label:"لسه مارفعش أوراق",cls:"gray",submitted:false};
 }
 
 /* ================================================================== RENDER */
@@ -480,13 +483,16 @@ function renderBanner(){
 
 function renderOverview(){
   const pending = S.drivers.filter(d=>driverStatus(d).key==="pending");
+  const submitted = pending.filter(d=>driverStatus(d).submitted);
+  const notSubmitted = pending.length - submitted.length;
   const approved = S.drivers.filter(d=>driverStatus(d).key==="approved");
   const openReports = S.complaints.filter(c=>c.status!=="resolved");
   const finished = S.trips.filter(t=>t.state==="finished");
   const gross = finished.reduce((a,t)=>a+(t.agreedFare||t.suggestedFare||0),0);
   $("stats").innerHTML = `
     <div class="stat"><b>${S.drivers.length}</b><span>سواقين مسجلين</span></div>
-    <div class="stat"><b>${pending.length}</b><span>مستنيين موافقة</span></div>
+    <div class="stat"><b>${submitted.length}</b><span>مستنيين موافقة</span></div>
+    <div class="stat"><b>${notSubmitted}</b><span>لسه مارفعوش أوراق</span></div>
     <div class="stat"><b>${approved.length}</b><span>مقبولين</span></div>
     <div class="stat"><b>${S.trips.length}</b><span>رحلات متسجلة</span></div>
     <div class="stat"><b>${openReports.length}</b><span>بلاغات مفتوحة</span></div>
@@ -494,7 +500,8 @@ function renderOverview(){
   `;
 
   $("pendingMini").innerHTML = pending.length
-    ? pending.slice(0,5).map(d=>`<div class="item spread"><div><b>${esc(d.name||"بدون اسم")}</b>
+    ? pending.slice().sort((a,b)=>(driverStatus(b).submitted?1:0)-(driverStatus(a).submitted?1:0)).slice(0,5).map(d=>`<div class="item spread"><div><b>${esc(d.name||"بدون اسم")}</b>
+        <div class="muted">${driverStatus(d).submitted?"اتقدم للمراجعة "+dt(d.docsSubmittedAt):"لسه مارفعش أوراق"}</div>
         <div class="muted">${esc(VEHICLES[d.vehicle]||d.vehicle||"—")} · ${esc(d.area||d.center||"—")}</div></div>
         <button class="btn small" onclick="openDriver('${esc(d._id)}')">مراجعة</button></div>`).join("")
     : `<div class="empty">مفيش حد مستني</div>`;
@@ -512,7 +519,13 @@ function renderDrivers(){
   if(f!=="all") list=list.filter(d=>driverStatus(d).key===f);
   if(q) list=list.filter(d=>[d.name,d.phone,d.plate,d.area,d.center,d.governorate,d._id]
       .some(v=>String(v||"").toLowerCase().includes(q)));
-  list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","ar"));
+  const ts = v => { const t = Date.parse(v||""); return isNaN(t)?0:t; };
+  list.sort((a,b)=>{
+    const as = driverStatus(a).submitted ? 1 : 0, bs = driverStatus(b).submitted ? 1 : 0;
+    if(as !== bs) return bs - as;                       // المتقدمين للمراجعة الأول
+    if(as === 1){ const d = ts(b.docsSubmittedAt) - ts(a.docsSubmittedAt); if(d) return d; }
+    return (a.name||"").localeCompare(b.name||"","ar");
+  });
   const el=$("driversList");
   if(!S.drivers.length){ el.innerHTML=`<div class="empty">مفيش سواقين متسجلين</div>`; return; }
   if(!list.length){ el.innerHTML=`<div class="empty">مفيش نتايج</div>`; return; }
@@ -619,6 +632,7 @@ async function openDriver(uid){
       <dt>المكان</dt><dd>${esc([d.area,d.center,d.governorate].filter(Boolean).join(" — ")||"—")}</dd>
       <dt>الحساب</dt><dd><code class="small">${esc(d._id)}</code></dd>
       <dt>التقييم</dt><dd>${d.rating!=null?Number(d.rating).toFixed(1)+" ("+(d.ratingCount||0)+")":"—"}</dd>
+      <dt>اتقدم للمراجعة</dt><dd>${d.docsSubmittedAt?dt(d.docsSubmittedAt):"لسه مابعتش"}</dd>
     </dl>
     <div id="docsBox" class="note">بقرأ الأوراق…</div>
     <div id="dlgMsg"></div>
@@ -636,19 +650,22 @@ async function openDriver(uid){
   loadDriverDocs(uid);
 }
 
+const DOC_LABELS = {nationalId:"صورة البطاقة", vehicle:"صورة العربية واللوحة", licence:"رخصة القيادة"};
+
 async function loadDriverDocs(uid){
   const box=$("docsBox");
   try{
-    const doc=await fsGet(`drivers/${uid}/private/docs`);
-    if(!doc){ box.className="note"; box.textContent="السواق لسه مارفعش أوراق."; return; }
-    const parts=[];
-    if(doc.nationalIdPhoto) parts.push(`<figure><img class="docimg" src="${esc(doc.nationalIdPhoto)}" alt="البطاقة"><figcaption>صورة البطاقة</figcaption></figure>`);
-    if(doc.vehiclePhoto) parts.push(`<figure><img class="docimg" src="${esc(doc.vehiclePhoto)}" alt="العربية"><figcaption>العربية واللوحة</figcaption></figure>`);
-    if(doc.licencePhoto) parts.push(`<figure><img class="docimg" src="${esc(doc.licencePhoto)}" alt="الرخصة"><figcaption>الرخصة</figcaption></figure>`);
-    if(!parts.length){ box.className="note"; box.textContent="مفيش صور في الأوراق."; return; }
+    // كل ورقة في مستند لوحدها: drivers/{uid}/private/{kind} = { kind, dataUri, uploadedAt, uploadedBy }
+    const docs = await fsList(`drivers/${uid}/private`, 20);
+    const withImage = docs.filter(d => d && (d.dataUri || d.url));
+    if(!withImage.length){ box.className="note"; box.textContent="السواق لسه مارفعش أوراق."; return; }
+    const parts = withImage.map(d=>{
+      const src = d.dataUri || d.url;
+      const label = DOC_LABELS[d.kind] || DOC_LABELS[(d._id||"")] || (d.kind || d._id || "ورقة");
+      return `<figure><img class="docimg" src="${esc(src)}" alt="${esc(label)}"><figcaption>${esc(label)} · ${dt(d.uploadedAt)}</figcaption></figure>`;
+    });
     box.className="";
-    box.innerHTML=`<div class="thumbs">${parts.join("")}</div>
-      <div class="muted">اترفعت ${dt(doc.submittedAt)}</div>`;
+    box.innerHTML=`<div class="thumbs">${parts.join("")}</div>`;
   }catch(e){
     box.className="err";
     box.textContent = e.status===403
