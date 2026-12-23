@@ -504,8 +504,8 @@ async function backfillDrivers(){
     show(box,`مفيش سواق مقبول دلوقتي. ${others} سواق مش مقبول، سايبهم زي ما هما.`,"err");
     return;
   }
-  btn.disabled=true; show(box,"بيكتب…","okmsg");
-  let created=0, skipped=0, failed=0;
+  btn.disabled=true; show(box,"بيتظبط…","okmsg");
+  let created=0, skipped=0, failed=0, removed=0;
   for(const d of approved){
     try{
       if(await publicCardExists(d._id)){ skipped++; continue; }
@@ -513,8 +513,14 @@ async function backfillDrivers(){
       created++;
     }catch(e){ failed++; }
   }
+  /* الكارت مالوش لازمة لو الموافقة بقت مش سارية — بيتشال، وملف السواق بيفضل. */
+  for(const d of S.drivers.filter(x=>!approvedNow(x))){
+    try{
+      if(await publicCardExists(d._id)){ await deleteProjection(d._id); removed++; }
+    }catch(e){ failed++; }
+  }
   btn.disabled=false;
-  show(box,`اتعمل ${created} كارت · ${skipped} كان عندهم كارت أصلاً · ${others} سواق مش مقبول سايبهم`+(failed?` · ${failed} فشلوا`:``),
+  show(box,`اتعمل ${created} كارت · ${skipped} كان عندهم كارت أصلاً · ${removed} كارت اتشال · ${others} سواق مش مقبول سايبهم`+(failed?` · ${failed} فشلوا`:``),
        failed?"err":"okmsg");
 }
 
@@ -692,6 +698,13 @@ async function syncProjection(d, verified){
   }
 }
 
+/* كارت الضيوف موجود طول ما السواق مقبول بس. لو رفض أو اتوقف أو الموافقة انتهت،
+   الكارت بيتشال — وملف السواق نفسه بيفضل زي ما هو عشان ينفع يترجع بعدين. */
+async function deleteProjection(uid){
+  try{ await fsFetch(`/publicDrivers/${uid}`,{method:"DELETE"}); return true; }
+  catch(e){ if(e.status===404) return true; throw e; }
+}
+
 async function openDriver(uid){
   const d=S.drivers.find(x=>x._id===uid); if(!d) return;
   const st=driverStatus(d);
@@ -753,10 +766,10 @@ async function rejectDriver(uid){
     });
     const a = await audit("reject_driver","driver",uid,why);
     let pOk = true;
-    try{ await syncProjection(d, false); }catch(e){ pOk = false; }
-    dlgSay(a.ok && pOk ? "اترفض."
+    try{ await deleteProjection(uid); }catch(e){ pOk = false; }
+    dlgSay(a.ok && pOk ? "اترفض، وكارته اتشالت من قدام الضيوف."
         : (!a.ok ? "اترفض، بس السجل مش اتكتب — قوله لصاحب التطبيق."
-                 : "اترفض، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
+                 : "اترفض، بس كارته لسه باينة للضيوف — قوله لصاحب التطبيق."),
       a.ok && pOk ? "okmsg" : "err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
@@ -772,10 +785,10 @@ async function suspendDriver(uid){
     });
     const a = await audit("suspend_driver","driver",uid,why);
     let pOk = true;
-    try{ await syncProjection(d, false); }catch(e){ pOk = false; }
-    dlgSay(a.ok && pOk ? "اتوقف."
+    try{ await deleteProjection(uid); }catch(e){ pOk = false; }
+    dlgSay(a.ok && pOk ? "اتوقف، وكارته اتشالت من قدام الضيوف."
         : (!a.ok ? "اتوقف، بس السجل مش اتكتب — قوله لصاحب التطبيق."
-                 : "اتوقف، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
+                 : "اتوقف، بس كارته لسه باينة للضيوف — قوله لصاحب التطبيق."),
       a.ok && pOk ? "okmsg" : "err");
     await loadAll(); setTimeout(()=>{ $("driverDlg").close(); },900);
   }catch(e){ dlgSay(e.message); }
