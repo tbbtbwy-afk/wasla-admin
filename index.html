@@ -684,6 +684,9 @@ async function syncProjection(d, verified){
     available: d.available===true,
     verified: !!verified,
     phone: d.callMe===true ? (d.phone||"") : "",
+    // تاريخ انتهاء الموافقة نفسه اللي في ملف السواق. القواعد بتقارنه بيه،
+    // والضيف بيسأل على الكروت اللي تاريخها لسه في المستقبل.
+    expiresAt: d.docExpiresAt ? new Date(d.docExpiresAt) : null,
     updatedAt: {__ts:true}
   };
   try{
