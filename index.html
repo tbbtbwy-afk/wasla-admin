@@ -748,6 +748,10 @@ async function approveDriver(uid){
       approvedPlate:d.plate||"", approvedVehicle:d.vehicleType||d.vehicle||"",
       docExpiresAt:exp, reviewDueAt:rev, suspended:false, suspendReason:""
     });
+    // التواريخ اللي اتكتبت للتو هي اللي المفروض تروح على الكارت، مش اللي كانت
+    // في الذاكرة قبل الموافقة — القواعد بتقارن تاريخ الكارت بتاريخ ملف السواق.
+    if(exp) d.docExpiresAt = exp.toISOString();
+    if(rev) d.reviewDueAt = rev.toISOString();
     const a = await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
     let pOk = true;
     try{ await syncProjection(d, true); }catch(e){ pOk = false; }
