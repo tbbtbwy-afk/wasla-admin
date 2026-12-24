@@ -70,6 +70,8 @@
   .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px}
   .stat b{display:block;font-size:22px;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
   .stat span{font-size:12.5px;color:var(--muted)}
+  .stat.zero{border-color:rgba(255,138,128,.45)}
+  .stat.zero b{color:var(--danger)}
   input,select,textarea{
     font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--hairline);border-radius:12px;
     padding:9px 12px;width:100%
@@ -176,12 +178,16 @@
     <section id="tab-drivers" class="tabpane hidden">
       <div class="card">
         <div class="spread">
-          <h2 style="margin:0">السواقين</h2>
+          <div class="row" style="gap:10px">
+            <h2 style="margin:0">السواقين</h2>
+            <span id="approvedCount" class="pill gray">—</span>
+          </div>
           <div class="row" style="gap:8px">
             <button class="btn small" id="backfillDrivers">تعبئة ظهور السواقين للضيوف</button>
             <button class="btn small" id="reloadDrivers">تحديث</button>
           </div>
         </div>
+        <div id="approvedWarn"></div>
         <div id="backfillMsg"></div>
         <div class="row" style="margin-top:10px">
           <input id="driverSearch" placeholder="دور بالاسم أو الرقم أو اللوحة" style="flex:1;min-width:180px">
@@ -639,7 +645,7 @@ function renderOverview(){
   $("stats").innerHTML = `
     <div class="stat"><b>${S.drivers.length}</b><span>سواقين مسجلين</span></div>
     <div class="stat"><b>${pending.length}</b><span>مستنيين موافقة</span></div>
-    <div class="stat"><b>${approved.length}</b><span>مقبولين</span></div>
+    <div class="stat${approved.length?"":" zero"}"><b>${approved.length}</b><span>مقبولين${approved.length?"":" — مفيش حد ظاهر للركاب"}</span></div>
     <div class="stat"><b>${S.trips.length}</b><span>رحلات متسجلة</span></div>
     <div class="stat"><b>${openReports.length}</b><span>بلاغات مفتوحة</span></div>
     <div class="stat"><b>${money(gross)}</b><span>إجمالي الرحلات المكتملة</span></div>
@@ -675,6 +681,15 @@ function renderDrivers(){
   const when = d => dts(d.createdAt) || dts(d.updatedAt);
   list.sort((a,b)=>(when(b)-when(a)) || (a.name||"").localeCompare(b.name||"","ar"));
   const el=$("driversList");
+  /* إشارة ثابتة بعدد السواقين المقبولين: القايمة الفاضية لازم تبان، مش تعدي
+     عادي. لما العدد صفر بنكتبها بالأحمر مع سطر يشرح إن الركاب مش شايفين حد. */
+  const approved = S.drivers.filter(d=>approvedNow(d)).length;
+  const badge=$("approvedCount");
+  if(badge){
+    badge.textContent = approved ? `${approved} مقبول` : "0 مقبول";
+    badge.className = "pill " + (approved ? "ok" : "bad");
+  }
+  show($("approvedWarn"), approved ? "" : `مفيش ولا سواق مقبول دلوقتي — الركاب مش شايفين حد خالص. لو ده مش مقصود، راجع السواقين تحت وأعد الموافقة على اللي المفروض يشتغل.`);
   if(!S.drivers.length){ el.innerHTML=`<div class="empty">مفيش سواقين متسجلين</div>`; return; }
   if(!list.length){ el.innerHTML=`<div class="empty">مفيش نتايج</div>`; return; }
   el.innerHTML=list.map(d=>{
