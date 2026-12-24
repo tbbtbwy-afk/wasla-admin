@@ -481,47 +481,126 @@ function driverStatus(d){
   return {key:"pending",label:"مستني موافقة",cls:"warn"};
 }
 
-/* ------------------------------------------------- تعبئة ظهور السواقين للضيوف */
-/* الشرط هنا لازم يطابق approvedFor في قواعد Firestore بالحرف:
-   approvalStatus موقوفة على approved ومش موقوف، ولو فيه تواريخ لازم تكون لسه في المستقبل.
-   السواقين القدام اللي ملهمش approvalStatus بيتعرفوا بـ approved:true. */
+/* ------------------------------------------------- كروت السواق (نسختين) */
+/* التطبيق بقى بيفصل كارت السواق لكارتين:
+   publicDrivers = كارت الضيوف، أي حد بيقراه من غير حساب، وممنوع فيه التليفون
+   والإحداثيات وتاريخ الانتهاء والـ uid.
+   driverCards = كارت الراكب المسجل، وفيه كل حاجة.
+   الحقول هنا بالحرف زي اللي اتفق عليها مع التطبيق — أي حقل زيادة في كارت الضيوف
+   بيخلي قواعد Firestore ترفض الكتابة كلها. */
+/* خمس سواقين عندهم النوع بالعربي بس (vehicle) من غير كود vehicleType.
+   التطبيق بيدور على الكود، والنوع الفاضي = السواق مش موجود في القوايم.
+   بنحوّل النص العربي للكود في الكارت بس، وملف السواق مش بنلمسه.
+   أي نص تاني غير التلاتة دول بيتخطى ويتقال عليه — مش بنخمن. */
+const ARABIC_TO_CODE = {"تكتك":"tuktuk","سوزوكي":"suzuki","تروسيكل":"tricycle"};
+function cardVehicleType(d){
+  const code=(d.vehicleType||"").trim();
+  if(code) return code;
+  return ARABIC_TO_CODE[(d.vehicle||"").trim()] || "";
+}
+function cardVehicleLabel(d){
+  const code=d.vehicleType||"";
+  if(VEHICLES[code]) return VEHICLES[code];
+  if(d.vehicleLabel) return d.vehicleLabel;
+  return d.vehicle||"";
+}
+/* الرقم بيتكتب في كارت الراكب بس، وبيفضل فاضي لو السواق قافل الاتصال (callMe). */
+function cardPhone(d){
+  if(d.callMe!==true) return "";
+  return d.publicPhone || d.phone || "";
+}
+/* أجرة القرية بيحددها السواق بنفسه وبتتكتب على ملفه (villageFare، رقم صحيح).
+   لو مش موجودة أو صفر، الحقل مش بيتكتب خالص: صفر معناه «بلاش» للي بيقرا،
+   والتطبيق بيعتبرها «لسه محددش». عشان كده الحقل اختياري ومش بيتقفل عليه. */
+function cardVillageFare(d){
+  const raw = d.villageFare;
+  if(raw==null) return undefined;
+  const v = Number(raw);
+  if(!isFinite(v) || v===0) return undefined;
+  return Math.round(v);
+}
+function round3(v){ return v==null||v===""?null:Math.round(Number(v)*1000)/1000; }
+
+/* الشرط ده لازم يطابق approvedFor في القواعد بالحرف:
+   approvalStatus = approved (أو approved:true للسواقين القدام)، مش موقوف،
+   والتاريخين docExpiresAt و reviewDueAt لسه في المستقبل. */
 function approvedNow(d){
   if(d.suspended===true) return false;
+  const st = d.approvalStatus || (d.approved===true?"approved":"");
+  if(st!=="approved") return false;
   const now=Date.now();
-  const future = v => { if(v==null||v==="") return true; const t=Date.parse(v); return isNaN(t)?false:t>now; };
-  if(d.approvalStatus) return d.approvalStatus==="approved" && future(d.docExpiresAt) && future(d.reviewDueAt);
-  return d.approved===true;
+  for(const k of ["docExpiresAt","reviewDueAt"]){
+    const v=d[k];
+    if(v==null||v==="") return false;
+    const t=Date.parse(v);
+    if(isNaN(t)||t<=now) return false;
+  }
+  return true;
 }
-async function publicCardExists(uid){
-  try{ await fsFetch(`/publicDrivers/${uid}`); return true; }
-  catch(e){ if(e.status===404) return false; throw e; }
+
+function publicCard(d){
+  const c={
+    name:d.name||"",
+    vehicleType:cardVehicleType(d),
+    vehicleLabel:cardVehicleLabel(d),
+    area:d.area||"", center:d.center||"", governorate:d.governorate||"",
+    rating:d.rating!=null?Number(d.rating):0,
+    ratingCount:Number(d.ratingCount||0),
+    verified:true,
+    // تاريخ الانتهاء بيفضل في كارت الضيوف: استعلام الضيف بيفلتر بيه، ومن غيره
+    // سواق موافقته انتهت بيفضل ظاهر للضيوف للأبد.
+    expiresAt:d.docExpiresAt?new Date(d.docExpiresAt):null,
+    available:d.available===true
+  };
+  if(d.photoUrl) c.photoUrl=d.photoUrl;
+  const vf=cardVillageFare(d); if(vf!==undefined) c.villageFare=vf;
+  return c;
 }
+function riderCard(d){
+  const c={
+    uid:d._id,
+    name:d.name||"",
+    area:d.area||"", center:d.center||"", governorate:d.governorate||"",
+    lat:round3(d.lat), lng:round3(d.lng),
+    rating:d.rating!=null?Number(d.rating):0,
+    ratingCount:Number(d.ratingCount||0),
+    vehicleType:cardVehicleType(d),
+    vehicleLabel:cardVehicleLabel(d),
+    verified:true,
+    expiresAt:d.docExpiresAt?new Date(d.docExpiresAt):null,
+    phone:cardPhone(d)
+  };
+  if(d.photoUrl) c.photoUrl=d.photoUrl;
+  if(d.plate) c.plate=d.plate;
+  const vf2=cardVillageFare(d); if(vf2!==undefined) c.villageFare=vf2;
+  return c;
+}
+async function cardExists(coll,uid){ return (await fsGet(`${coll}/${uid}`))!==null; }
+
 async function backfillDrivers(){
   const btn=$("backfillDrivers"), box=$("backfillMsg");
-  const approved=S.drivers.filter(approvedNow);
-  const others=S.drivers.length-approved.length;
-  if(!approved.length){
-    show(box,`مفيش سواق مقبول دلوقتي. ${others} سواق مش مقبول، سايبهم زي ما هما.`,"err");
-    return;
-  }
   btn.disabled=true; show(box,"بيتظبط…","okmsg");
-  let created=0, skipped=0, failed=0, removed=0;
-  for(const d of approved){
-    try{
-      if(await publicCardExists(d._id)){ skipped++; continue; }
-      await syncProjection(d,true);
-      created++;
-    }catch(e){ failed++; }
-  }
-  /* الكارت مالوش لازمة لو الموافقة بقت مش سارية — بيتشال، وملف السواق بيفضل. */
-  for(const d of S.drivers.filter(x=>!approvedNow(x))){
-    try{
-      if(await publicCardExists(d._id)){ await deleteProjection(d._id); removed++; }
-    }catch(e){ failed++; }
+  let wrote=0, kept=0, removed=0, nothing=0, failed=0; const unknown=[];
+  for(const d of S.drivers){
+    if(approvedNow(d)){
+      if(!cardVehicleType(d)){ unknown.push((d.name||d._id)+" ("+(d.vehicle||"فاضي")+")"); continue; }
+      try{
+        const had = await cardExists("publicDrivers",d._id) && await cardExists("driverCards",d._id);
+        await syncProjection(d,true);
+        had?kept++:wrote++;
+      }catch(e){ failed++; }
+    }else{
+      try{
+        const had = await cardExists("publicDrivers",d._id) || await cardExists("driverCards",d._id);
+        if(had){ await deleteProjection(d._id); removed++; } else { nothing++; }
+      }catch(e){ failed++; }
+    }
   }
   btn.disabled=false;
-  show(box,`اتعمل ${created} كارت · ${skipped} كان عندهم كارت أصلاً · ${removed} كارت اتشال · ${others} سواق مش مقبول سايبهم`+(failed?` · ${failed} فشلوا`:``),
-       failed?"err":"okmsg");
+  show(box,`اتكتب ${wrote} سواق في الكارتين · ${kept} كانوا متكتبين قبل كده واتحدثوا · ${removed} سواق اتشالت كروته · ${nothing} ملهمش كروت أصلاً`
+       +(unknown.length?` · ${unknown.length} نوع مركبتهم مش معروف ومتخطيين: ${unknown.join("، ")}`:``)
+       +(failed?` · ${failed} فشلوا`:``),
+       (failed||unknown.length)?"err":"okmsg");
 }
 
 /* ================================================================== RENDER */
@@ -666,46 +745,33 @@ function renderSettings(){
 
 /* ================================================================== ACTIONS */
 
-/// الضيوف (من غير حساب) بيقروا publicDrivers بس، ومش بيشوفوا ملف السواق نفسه.
-/// لما الأدمن يوافق أو يوقف، بنكتب الإسقاط ده كمان عشان الحالة تبان فورًا من غير
-/// ما نستنى السواق يفتح التطبيق. قواعد Firestore بتشترط إن verified تطابق حالة
-/// الموافقة، والرقم ميتكتبش لو السواق مقفول عنه النشر.
+/// كارت الضيوف (publicDrivers) بيقراه أي حد من غير حساب: ممنوع فيه التليفون،
+/// الإحداثيات، تاريخ الانتهاء، والـ uid. كارت الراكب (driverCards) فيه كل حاجة
+/// وبيتقرا للسجلين بس. الكتابة بتحصل في الاتنين ورا بعض لما الأدمن يوافق.
+/// بنكتب استبدال كامل (من غير updateMask) عشان الحقول القديمة اللي مش مسموحة
+/// في الكارت الجديد تتمسح من الوثيقة مش تفضل قاعدة فيها.
+async function fsReplace(path,obj){
+  const fields={}; for(const k in obj){ if(obj[k]!==undefined) fields[k]=enc(obj[k]); }
+  return fsFetch(`/${path}`,{method:"PATCH",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({fields})});
+}
 async function syncProjection(d, verified){
-  const pub = {
-    uid: d._id,
-    name: d.name||"",
-    vehicleType: d.vehicleType||"",
-    vehicle: d.vehicle||"",
-    plate: d.plate||"",
-    area: d.area||"", center: d.center||"", governorate: d.governorate||"",
-    lat: d.lat!=null?d.lat:null, lng: d.lng!=null?d.lng:null,
-    rating: d.rating!=null?d.rating:null, ratingCount: d.ratingCount||0,
-    photoUrl: d.photoUrl||"",
-    available: d.available===true,
-    verified: !!verified,
-    phone: d.callMe===true ? (d.phone||"") : "",
-    // تاريخ انتهاء الموافقة نفسه اللي في ملف السواق. القواعد بتقارنه بيه،
-    // والضيف بيسأل على الكروت اللي تاريخها لسه في المستقبل.
-    expiresAt: d.docExpiresAt ? new Date(d.docExpiresAt) : null,
-    updatedAt: {__ts:true}
-  };
-  try{
-    await fsPatch(`publicDrivers/${d._id}`, pub);
-  }catch(e){
-    /* Firestore REST refuses a masked PATCH on a document that does not exist yet (404).
-       Fall back to a full write, which creates it with the driver uid as the document id. */
-    if(e.status!==404) throw e;
-    const fields={}; for(const k in pub) fields[k]=enc(pub[k]);
-    await fsFetch(`/publicDrivers/${d._id}`,{method:"PATCH",
-      headers:{"Content-Type":"application/json"},body:JSON.stringify({fields})});
-  }
+  if(!approvedNow(d)) throw new Error("السواق مش مقبول أو موافقته منتهية — مفيش كارت.");
+  if(!cardVehicleType(d)) throw new Error("نوع مركبته مش معروف (vehicle: "+(d.vehicle||"فاضي")+") — الكارت مش اتكتب.");
+  await fsReplace(`publicDrivers/${d._id}`, publicCard(d));
+  await fsReplace(`driverCards/${d._id}`, riderCard(d));
 }
 
-/* كارت الضيوف موجود طول ما السواق مقبول بس. لو رفض أو اتوقف أو الموافقة انتهت،
-   الكارت بيتشال — وملف السواق نفسه بيفضل زي ما هو عشان ينفع يترجع بعدين. */
+/* الكارتين موجودين طول ما الموافقة سارية بس. لو اترفض أو اتوقف أو انتهت،
+   الاتنين بيتشالوا — وملف السواق نفسه بيفضل زي ما هو عشان ينفع يترجع بعدين. */
 async function deleteProjection(uid){
-  try{ await fsFetch(`/publicDrivers/${uid}`,{method:"DELETE"}); return true; }
-  catch(e){ if(e.status===404) return true; throw e; }
+  let ok=true;
+  for(const coll of ["publicDrivers","driverCards"]){
+    try{ await fsFetch(`/${coll}/${uid}`,{method:"DELETE"}); }
+    catch(e){ if(e.status!==404) ok=false; }
+  }
+  if(!ok) throw new Error("الكارت مش اتشال من الاتنين");
+  return true;
 }
 
 async function openDriver(uid){
@@ -752,6 +818,9 @@ async function approveDriver(uid){
     // في الذاكرة قبل الموافقة — القواعد بتقارن تاريخ الكارت بتاريخ ملف السواق.
     if(exp) d.docExpiresAt = exp.toISOString();
     if(rev) d.reviewDueAt = rev.toISOString();
+    // الموافقة بترجع الحساب من الإيقاف كمان، فلازم الحالة المحلية تتظبط قبل
+    // ما نبني الكارتين، وإلا approvedNow هيرفض ويكتب صفر كروت.
+    d.suspended = false;
     const a = await audit("approve_driver","driver",uid,`${d.name||""} · الأوراق ${$("docExpiry").value}`);
     let pOk = true;
     try{ await syncProjection(d, true); }catch(e){ pOk = false; }
@@ -806,7 +875,8 @@ async function unsuspendDriver(uid){
     await fsPatch(`drivers/${uid}`,{suspended:false,suspendReason:"",approvalStatus:"approved",approved:true});
     const a = await audit("unsuspend_driver","driver",uid,"");
     let pOk = true;
-    try{ await syncProjection(S.drivers.find(x=>x._id===uid)||{_id:uid}, true); }catch(e){ pOk = false; }
+    const d0=S.drivers.find(x=>x._id===uid)||{_id:uid};
+    try{ await syncProjection(Object.assign({},d0,{suspended:false,approvalStatus:"approved",approved:true}), true); }catch(e){ pOk = false; }
     dlgSay(a.ok && pOk ? "رجع الحساب."
         : (!a.ok ? "رجع الحساب، بس السجل مش اتكتب — قوله لصاحب التطبيق."
                  : "رجع الحساب، بس ظهوره للضيوف مش اتحدث — قوله لصاحب التطبيق."),
