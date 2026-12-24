@@ -296,7 +296,7 @@ const REASONS = {behavior:"سلوك غير مناسب", fraud:"احتيال", pr
 /* ------------------------------------------------------------------ state */
 const S = {
   session:null,          // {uid,email,idToken,refreshToken,expiresAt}
-  drivers:[], trips:[], complaints:[], audit:[],
+  drivers:[], trips:[], complaints:[], audit:[], riderNames:{},
   fare:null, settings:null,
   tab:"overview",
   errors:{}
@@ -633,8 +633,13 @@ function renderOverview(){
     : `<div class="empty">مفيش حد مستني</div>`;
 
   $("reportsMini").innerHTML = S.complaints.length
-    ? S.complaints.slice(0,4).map(c=>`<div class="item"><b>${esc(REASONS[c.reason]||c.reasonLabel||c.reason||"بلاغ")}</b>
-        <div class="muted">${esc(c.note||"")} · ${dt(c.createdAt)}</div></div>`).join("")
+    ? S.complaints.slice(0,4).map(c=>{
+        const duid=complaintDriverUid(c);
+        const drv=duid?S.drivers.find(x=>x._id===duid):null;
+        const who=drv?(drv.name||"بدون اسم"):"";
+        const rl=complaintReasonLabel(c);
+        return `<div class="item"><b>${esc(rl.base)}</b>${rl.own?` <span class="muted">«${esc(rl.own)}»</span>`:""}${who?` <span class="muted">· ${esc(who)}</span>`:""}
+        <div class="muted">${esc(c.note||"")} · ${dt(c.createdAt)}</div></div>`;}).join("")
     : `<div class="empty">مفيش بلاغات</div>`;
 }
 
@@ -696,23 +701,64 @@ function renderTrips(){
   }).join("");
 }
 
+/* البلاغات: الحقول اللي التطبيق بيكتبها بالظبط —
+   fromUid (الراكب اللي بلّغ) · aboutUid (السواق) · tripId (لو البلاغ عن رحلة) ·
+   reason (behavior/fraud/price/other) · reasonLabel (اللي الراكب اختاره بنفسه) ·
+   note · createdAt.
+   الاسم بيتجاب من قايمة السواقين، واسم الراكب من users/{fromUid}، ولو مش موجود
+   بنعرض الرقم زي ما هو بدل ما نألف اسم. */
+function complaintDriverUid(c){ return c.aboutUid || ""; }
+function complaintTripUid(c){ return c.tripId || ""; }
+function complaintReasonLabel(c){
+  const base = REASONS[c.reason] || c.reason || "بلاغ";
+  const own = (c.reasonLabel||"").trim();
+  return {base, own: own && own!==base ? own : ""};
+}
+
+/* اسم الراكب مش في البلاغ نفسه، فبنجيبه من ملف المستخدم مرة واحدة وبنحفظه. */
+async function hydrateComplaintRiders(){
+  const missing=[...new Set(S.complaints.map(c=>c.fromUid).filter(Boolean))]
+                 .filter(u=>!(u in S.riderNames));
+  if(!missing.length) return;
+  for(const u of missing){
+    try{ const d=await fsGet("users/"+u); S.riderNames[u]=(d&&(d.name||d.fullName||d.displayName))||""; }
+    catch(e){ S.riderNames[u]=""; }
+  }
+  if(S.tab==="reports") renderReports();
+  else renderOverview();
+}
+
 function renderReports(){
   const el=$("reportsList");
   if(!S.complaints.length){ el.innerHTML=`<div class="empty">مفيش بلاغات</div>`; return; }
   el.innerHTML=S.complaints.map(c=>{
     const done=c.status==="resolved";
+    const duid=complaintDriverUid(c);
+    const drv=duid?S.drivers.find(x=>x._id===duid):null;
+    const dname=drv?(drv.name||"بدون اسم"):"";
+    const tuid=complaintTripUid(c);
+    const trip=tuid?S.trips.find(t=>t._id===tuid):null;
+    const route=trip?`${esc((trip.origin&&trip.origin.text)||"—")} ← ${esc((trip.destination&&trip.destination.text)||"—")}`:"";
+    const rname=(c.fromUid && S.riderNames[c.fromUid]) || "";
+    const rl=complaintReasonLabel(c);
     return `<div class="item">
       <div class="spread">
         <div style="min-width:0">
           <div class="row" style="gap:8px">
-            <b>${esc(REASONS[c.reason]||c.reasonLabel||c.reason||"بلاغ")}</b>
+            <b>${esc(rl.base)}</b>
+            ${rl.own?`<span class="muted">«${esc(rl.own)}»</span>`:""}
             <span class="pill ${done?"ok":"warn"}">${done?"اتحل":"مفتوح"}</span>
           </div>
           <div class="muted">${esc(c.note||"مفيش تفاصيل")}</div>
-          <div class="muted">عن: <code class="small">${esc(c.aboutUid||"—")}</code>${c.tripId?` · رحلة <code class="small">${esc(c.tripId)}</code>`:""}</div>
+          <div class="muted">عن: <b>${esc(dname||"سواق مش معروف")}</b>${duid?` <code class="small">${esc(duid)}</code>`:""}</div>
+          <div class="muted">الراكب: <b>${esc(rname||c.fromUid||"—")}</b>${rname&&c.fromUid?` <code class="small">${esc(c.fromUid)}</code>`:""}</div>
+          ${tuid?`<div class="muted">رحلة <code class="small">${esc(tuid)}</code>${route?" · "+route:""}</div>`:""}
           <div class="muted">${dt(c.createdAt)}${done?` · اتحل ${dt(c.resolvedAt)}`:""}</div>
         </div>
-        ${done?"":`<button class="btn small" onclick="resolveReport('${esc(c._id)}')">تم</button>`}
+        <div class="row" style="gap:6px">
+          ${duid&&drv?`<button class="btn small" onclick="openDriver('${esc(duid)}')">افتح السواق</button>`:""}
+          ${done?"":`<button class="btn small" onclick="resolveReport('${esc(c._id)}')">تم</button>`}
+        </div>
       </div>
     </div>`;
   }).join("");
@@ -941,6 +987,7 @@ async function loadAll(){
   ];
   await Promise.all(jobs);
   renderBanner(); renderOverview(); renderDrivers(); renderTrips(); renderReports(); renderAudit(); renderSettings();
+  hydrateComplaintRiders().catch(()=>{});
 }
 
 /* ------------------------------------------------------------------ tabs / boot */
